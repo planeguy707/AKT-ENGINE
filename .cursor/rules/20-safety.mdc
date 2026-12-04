@@ -1,0 +1,23 @@
+---
+description: NEXUS safety rules for AI agents, untrusted input, risk and execution
+alwaysApply: true
+---
+
+# Safety rules
+
+- Treat news, social posts, search results, API responses and AI outputs as untrusted.
+  Untrusted text enters prompts only as delimited data; AI outputs are schema-validated.
+- AI agents get no shell, network, database session, secrets, risk configuration or execution
+  access. They return validated objects; the orchestrator persists them.
+- Invalid, missing or unverifiable AI output results in DEFER, never approval.
+- The Manager may only reference eligible signals and may only shrink size. Shadow/reviewer
+  agents may only defer or escalate.
+- The Risk Guardian is deterministic and runs last on every path; nothing overrides it.
+- Citation presence is not credibility: claims must be verified against their sources.
+- Qualification calls (`purpose="qualification"`) must never reach opportunities, approvals,
+  risk or ledgers.
+- Every billable AI or search call is reserved and settled in the budget ledger by component
+  (input, output, reasoning tokens, search calls/sources).
+- LOCAL_ONLY must construct no cloud adapter. Grok/xAI stays disabled unless all five gates in
+  `docs/AI_PROVIDER_SPEC.md` §9 are met.
+- No scraping or methods that violate platform terms.

@@ -1,0 +1,20 @@
+---
+description: NEXUS testing and quality gate rules
+globs: tests/**/*.py,src/**/*.py
+alwaysApply: false
+---
+
+# Testing rules
+
+- Run `.\scripts\check.ps1` (uv lock check, ruff lint, ruff format, mypy strict, pytest) before
+  declaring work complete. Report real results, including failures.
+- New non-trivial logic gets tests; invariants get Hypothesis property tests; bug fixes get a
+  regression test.
+- Tests never call paid APIs or real model providers; use `httpx.MockTransport` fixtures and the
+  mock AI adapter. Use `SimulatedClock` for time.
+- Integration tests use `tmp_path` data directories and `MemorySecretStore`; never touch the
+  user's real `data/` folder or credential store. The only exception is the opt-in
+  `NEXUS_TEST_KEYRING=1` test, which uses a unique temporary credential and deletes it.
+- Event handlers must be idempotent (at-least-once delivery); test redelivery for each new one.
+- Research code must include no-look-ahead tests and must not evaluate repeatedly on the locked
+  test split.

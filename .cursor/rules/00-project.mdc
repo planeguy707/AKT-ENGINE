@@ -1,0 +1,20 @@
+---
+description: NEXUS project ground rules (always applies)
+alwaysApply: true
+---
+
+# NEXUS ground rules
+
+- `docs/` is the authoritative source of requirements. Read `docs/MASTER_SPEC.md`,
+  `docs/ROADMAP.md` and `docs/PROGRESS.md` before starting work. If a request conflicts with the
+  docs, say so instead of silently deviating; changes to requirements go through `docs/DECISIONS.md`.
+- Work phase by phase. Do not implement features from later phases early. Stop for user review at
+  the end of each phase.
+- All execution is simulated. Never add authenticated exchange access, API-key settings, signed
+  endpoints, real-money execution or any live-trading switch. `execution_mode` is only `paper`.
+- Never commit secrets. Secrets go through `nexus.core.secrets`, never YAML or code.
+- Never fabricate data or performance metrics. Label demo/unavailable data.
+- Never assume profitability; record failed experiments.
+- After each phase update `docs/PROGRESS.md` and add decisions to `docs/DECISIONS.md`.
+- Verify external API specs, prices and data-retention terms in the phase that uses them; never
+  rely on remembered values.

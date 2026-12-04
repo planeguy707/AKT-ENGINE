@@ -1,0 +1,23 @@
+# NEXUS default configuration. Non-secret values only.
+# Override locally in config/local.yaml (gitignored) or point NEXUS_CONFIG at another file.
+# Unknown keys are rejected at startup.
+
+environment: development   # development | server
+execution_mode: paper      # paper is the only supported value in this version
+
+api:
+  host: 127.0.0.1
+  port: 8765
+  allow_remote: false      # non-loopback hosts are refused unless true (and only behind a private network)
+
+backend:
+  heartbeat_interval_s: 10
+
+logging:
+  level: INFO
+  file_enabled: true
+
+intelligence:
+  x:
+    mode: disabled         # disabled | manual | api
+    monthly_cap_eur: "3.00"
