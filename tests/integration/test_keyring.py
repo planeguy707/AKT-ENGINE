@@ -1,4 +1,4 @@
-"""Opt-in: touches the real OS credential store. Run with NEXUS_TEST_KEYRING=1."""
+"""Opt-in: touches the real OS credential store. Run with AKT_ENGINE_TEST_KEYRING=1."""
 
 import contextlib
 import os
@@ -7,13 +7,13 @@ import uuid
 
 import pytest
 
-from nexus.core.secrets import SERVICE_NAME, KeyringSecretStore
+from akt_engine.core.secrets import SERVICE_NAME, KeyringSecretStore
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        os.environ.get("NEXUS_TEST_KEYRING") != "1",
-        reason="opt-in: set NEXUS_TEST_KEYRING=1 to use the real OS credential store",
+        os.environ.get("AKT_ENGINE_TEST_KEYRING") != "1",
+        reason="opt-in: set AKT_ENGINE_TEST_KEYRING=1 to use the real OS credential store",
     ),
 ]
 
@@ -26,7 +26,7 @@ def test_os_credential_store_roundtrip_with_unique_temporary_credential() -> Non
         assert type(keyring.get_keyring()).__name__ == "WinVaultKeyring"
 
     store = KeyringSecretStore()
-    name = f"nexus_test_{uuid.uuid4().hex}"
+    name = f"akt_engine_test_{uuid.uuid4().hex}"
     value = uuid.uuid4().hex + uuid.uuid4().hex
     existing_api_token = store.get("api_token")
 

@@ -1,23 +1,23 @@
 ---
-description: NEXUS module boundaries and coding conventions for Python source
+description: AKT Engine module boundaries and coding conventions for Python source
 globs: src/**/*.py
 alwaysApply: false
 ---
 
 # Architecture rules
 
-- `core` imports no nexus package; `contracts` imports only `core`; other packages import only
+- `core` imports no akt_engine package; `contracts` imports only `core`; other packages import only
   `core`, `contracts` and themselves; only `app` wires packages. Absolute imports only.
   Enforced by `tests/test_architecture.py`.
-- Collaborate through Protocols defined by the consumer and objects injected in `nexus.app`.
+- Collaborate through Protocols defined by the consumer and objects injected in `akt_engine.app`.
 - No vendor AI SDKs (anthropic, openai, xai_sdk, ollama, ...) and no exchange trading libraries
-  (ccxt, python-binance). AI goes through `nexus.ai_gateway` adapters built on HTTPX.
+  (ccxt, python-binance). AI goes through `akt_engine.ai_gateway` adapters built on HTTPX.
 - Never hardcode model names in business logic; use routing aliases from config.
-- Time: inject `nexus.core.clock.Clock`; never call `datetime.now()` in business logic. Aware UTC
+- Time: inject `akt_engine.core.clock.Clock`; never call `datetime.now()` in business logic. Aware UTC
   only; market timestamps are epoch milliseconds.
-- Money: `Decimal` via `nexus.core.money`; floats are rejected in accounting.
+- Money: `Decimal` via `akt_engine.core.money`; floats are rejected in accounting.
 - Messages: Pydantic models with `extra="forbid"`; new event payloads are registered in
-  `nexus.contracts.catalog`; schema changes add a new `SCHEMA_VERSION`.
+  `akt_engine.contracts.catalog`; schema changes add a new `SCHEMA_VERSION`.
 - Persistence: through repositories and `Database.write` (single writer). Every schema change
   needs an Alembic migration that matches the models.
 - Multi-asset readiness (ADR-023, `docs/ARCHITECTURE.md` §15): shared code must not hardcode

@@ -3,8 +3,8 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from nexus.core.clock import SimulatedClock
-from nexus.market_data.http import ExchangeBlockedError, RateLimitedClient
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.market_data.http import ExchangeBlockedError, RateLimitedClient
 
 
 def _transport(handler):

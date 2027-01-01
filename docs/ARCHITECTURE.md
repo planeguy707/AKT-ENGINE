@@ -1,11 +1,11 @@
-# NEXUS Architecture
+# AKT Engine Architecture
 
 Status: authoritative. Last updated: 2026-12-03 (Phase 1).
 
 ## 1. Style
 
 A **modular monolith**: one backend process, clear package boundaries, typed interfaces, a
-hand-written composition root (`nexus.app`) instead of a DI framework, and an in-process event
+hand-written composition root (`akt_engine.app`) instead of a DI framework, and an in-process event
 bus. No microservices, message brokers or containers are required during development.
 
 ## 2. Repository layout
@@ -16,7 +16,7 @@ config/                 default.yaml (non-secret), local.yaml (gitignored overla
                         risk_policy.yaml (Phase 5), ai_routing.yaml (Phase 7), strategies/*.yaml
 docs/                   authoritative documentation
 scripts/check.ps1       quality gate
-src/nexus/
+src/akt_engine/
   core/                 clock, ids, Decimal money, errors, config, secrets, logging
   contracts/            Pydantic message contracts shared across modules
   bus/                  in-process async event bus
@@ -36,18 +36,18 @@ src/nexus/
   research/             Phase 13: research lab (separate process and database)
   api/                  local HTTP API (FastAPI)
   app/                  composition root, backend entry point, CLI
-src/nexus_gui/          Phase 12: PySide6/QML desktop client
+src/akt_engine_gui/          Phase 12: PySide6/QML desktop client
 tests/                  unit/, integration/, test_architecture.py
-data/                   gitignored runtime data: nexus.db, research.db, logs/
+data/                   gitignored runtime data: akt_engine.db, research.db, logs/
 ```
 
 ## 3. Dependency rules
 
-- `core` imports no other nexus package.
+- `core` imports no other akt_engine package.
 - `contracts` imports only `core`.
 - Every other package imports only `core`, `contracts` and itself.
 - Only `app` wires packages together.
-- `nexus_gui` imports only `nexus.contracts` and talks to the backend over HTTP/WebSocket.
+- `akt_engine_gui` imports only `akt_engine.contracts` and talks to the backend over HTTP/WebSocket.
 - No module imports a vendor AI SDK or an exchange trading library.
 - Enforced by `tests/test_architecture.py` (AST import scan). Relative imports are forbidden so
   the scan stays reliable.
@@ -67,7 +67,7 @@ implemented by `storage.repositories.EventStore`) and objects injected by `app`.
 | Orchestrator | all repositories | opportunity state | bypass risk |
 | Risk Guardian | snapshots + policy | risk decisions | be configured at runtime |
 | Paper Execution Engine | risk-approved intents | orders, fills, ledger | accept unchecked intents |
-| Research Lab | candles (read-only copy), research.db | research.db, proposals | touch nexus.db or active config |
+| Research Lab | candles (read-only copy), research.db | research.db, proposals | touch akt_engine.db or active config |
 
 Agents receive an `AIClient` and a read-only evidence bundle; the orchestrator persists their
 outputs. Least privilege is structural, not a convention.
@@ -88,7 +88,7 @@ The math-only research portfolio runs steps 1, 2, 6, 7 in parallel on its own le
 
 ## 6. Orchestration and scheduling
 
-- In-process asyncio event bus (`nexus.bus`). `publish()` validates the envelope against the
+- In-process asyncio event bus (`akt_engine.bus`). `publish()` validates the envelope against the
   registry, persists it to `event_log`, then dispatches. Handler failures are isolated and logged.
   Each handler receives its own deep copy of the envelope.
 
@@ -115,7 +115,7 @@ truth for business state; replay only re-triggers handlers.
 
 ## 7. Process model and deployment
 
-- Backend: one process (`nexus-backend`). The FastAPI app runs inside it on uvicorn. The backend
+- Backend: one process (`akt-engine-backend`). The FastAPI app runs inside it on uvicorn. The backend
   lifecycle runs inside the ASGI lifespan so shutdown completes before the stop signal is
   re-raised. SIGINT, SIGTERM and Ctrl+Break all shut down gracefully with exit code 0.
 - CPU-heavy work (backtests, research) runs in a separate process with its own database.
@@ -130,12 +130,12 @@ truth for business state; replay only re-triggers handlers.
 
 ## 8. Configuration and secrets
 
-- `config/default.yaml` + optional overlay (`config/local.yaml` or `NEXUS_CONFIG`) + environment
-  overrides (`NEXUS_DATA_DIR`). Unknown keys are rejected. The config fingerprint (SHA-256) is
+- `config/default.yaml` + optional overlay (`config/local.yaml` or `AKT_ENGINE_CONFIG`) + environment
+  overrides (`AKT_ENGINE_DATA_DIR`). Unknown keys are rejected. The config fingerprint (SHA-256) is
   recorded in every `SystemStarted` event.
-- Secrets: Windows Credential Manager via `keyring` on the desktop; `NEXUS_SECRET_<NAME>`
+- Secrets: Windows Credential Manager via `keyring` on the desktop; `AKT_ENGINE_SECRET_<NAME>`
   environment variables or systemd credentials on the server. Selected with
-  `NEXUS_SECRET_BACKEND` (default `keyring` on Windows, `env` elsewhere).
+  `AKT_ENGINE_SECRET_BACKEND` (default `keyring` on Windows, `env` elsewhere).
 - Registered secret values are redacted from all log output.
 
 ## 9. Security threat model
@@ -239,7 +239,7 @@ current shared code must not contradict. Cryptocurrency stays the only implement
   `xnas`, `xnys` for equity venues), timezone, calendar and supported asset classes. Replaces the
   word "exchange" in new contracts; for `crypto_spot` the venue value equals today's exchange value.
 - `instrument_id`: deterministic UUID over canonical JSON of (venue, asset_class, venue_symbol),
-  built with `nexus.core.ids.deterministic_id`. Venue symbols are validated by the venue adapter,
+  built with `akt_engine.core.ids.deterministic_id`. Venue symbols are validated by the venue adapter,
   not by a global regex (equity symbols such as `BRK.B` exist).
 - External identifiers (ticker, FIGI, ISIN, CUSIP, SEC CIK) live in an alias table keyed by
   scheme, with validity dates, because tickers change and are reused. Issuer (for example a CIK) and
@@ -329,4 +329,4 @@ official documentation on 2026-12-04 (ADR-021).
 | `service.MarketDataService` | Starts the collector inside the backend, measures clock skew, detects stale symbols (a closed bar missing after `stale_grace_s`; one event per outage), feeds `/health` (`degraded` on skew, staleness or a disconnected stream) |
 
 Closed bars are published as `MarketBarClosed` events through the persisted bus. Gaps are data,
-not errors to hide: `nexus data verify` exits 1 while any gap exists.
+not errors to hide: `akt-engine data verify` exits 1 while any gap exists.

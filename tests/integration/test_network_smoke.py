@@ -1,4 +1,4 @@
-"""Opt-in checks against the real public Binance endpoints. Run with NEXUS_TEST_NETWORK=1.
+"""Opt-in checks against the real public Binance endpoints. Run with AKT_ENGINE_TEST_NETWORK=1.
 
 Public, unauthenticated, read-only. Skipped by default so CI and offline runs stay deterministic.
 """
@@ -11,16 +11,17 @@ import httpx
 import pytest
 import websockets
 
-from nexus.core.clock import SystemClock, to_epoch_ms
-from nexus.core.config import MarketDataConfig
-from nexus.market_data.binance import BinancePublic
-from nexus.market_data.http import RateLimitedClient
-from nexus.market_data.normalize import parse_ws_kline, validate_candle
+from akt_engine.core.clock import SystemClock, to_epoch_ms
+from akt_engine.core.config import MarketDataConfig
+from akt_engine.market_data.binance import BinancePublic
+from akt_engine.market_data.http import RateLimitedClient
+from akt_engine.market_data.normalize import parse_ws_kline, validate_candle
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        os.environ.get("NEXUS_TEST_NETWORK") != "1", reason="set NEXUS_TEST_NETWORK=1 to run"
+        os.environ.get("AKT_ENGINE_TEST_NETWORK") != "1",
+        reason="set AKT_ENGINE_TEST_NETWORK=1",
     ),
 ]
 

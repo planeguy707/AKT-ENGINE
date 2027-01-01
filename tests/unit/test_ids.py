@@ -4,7 +4,13 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from nexus.core.ids import ID_PATTERN, deterministic_id, opportunity_id, signal_id, timeframe_ms
+from akt_engine.core.ids import (
+    ID_PATTERN,
+    deterministic_id,
+    opportunity_id,
+    signal_id,
+    timeframe_ms,
+)
 
 DAY_MS = 86_400_000
 BASE: dict[str, Any] = {

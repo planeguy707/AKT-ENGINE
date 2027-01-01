@@ -6,8 +6,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nexus.contracts.market import Candle
-from nexus.market_data.normalize import (
+from akt_engine.contracts.market import Candle
+from akt_engine.market_data.normalize import (
     find_gaps,
     parse_archive_zip,
     parse_kline_row,

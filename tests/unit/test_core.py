@@ -7,9 +7,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nexus.core.clock import SimulatedClock, SystemClock, from_epoch_ms, to_epoch_ms
-from nexus.core.logging import JsonFormatter, bind_correlation, register_secret
-from nexus.core.money import quantize_down, round_eur, to_decimal
+from akt_engine.core.clock import SimulatedClock, SystemClock, from_epoch_ms, to_epoch_ms
+from akt_engine.core.logging import JsonFormatter, bind_correlation, register_secret
+from akt_engine.core.money import quantize_down, round_eur, to_decimal
 
 # --- clock -------------------------------------------------------------------------------
 

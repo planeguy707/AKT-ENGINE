@@ -5,16 +5,16 @@ from pathlib import Path
 import pytest
 from sqlalchemy.orm import Session
 
-from nexus.app.backend import Backend
-from nexus.bus import EventBus
-from nexus.contracts.catalog import default_registry
-from nexus.contracts.events import EventEnvelope
-from nexus.contracts.system import SystemStarted, SystemStopped
-from nexus.core.clock import SimulatedClock
-from nexus.core.config import NexusConfig
-from nexus.storage.database import Database
-from nexus.storage.models import SystemStateRow
-from nexus.storage.repositories import EventStore, SystemState, claim_key
+from akt_engine.app.backend import Backend
+from akt_engine.bus import EventBus
+from akt_engine.contracts.catalog import default_registry
+from akt_engine.contracts.events import EventEnvelope
+from akt_engine.contracts.system import SystemStarted, SystemStopped
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.core.config import AktEngineConfig
+from akt_engine.storage.database import Database
+from akt_engine.storage.models import SystemStateRow
+from akt_engine.storage.repositories import EventStore, SystemState, claim_key
 
 pytestmark = pytest.mark.integration
 
@@ -99,7 +99,7 @@ async def test_claim_rolls_back_with_failed_effect(db: Database, clock: Simulate
 
 
 async def test_backend_start_replays_undispatched_events(
-    config: NexusConfig, clock: SimulatedClock
+    config: AktEngineConfig, clock: SimulatedClock
 ) -> None:
     db = Database.sqlite(config.db_path)
     db.migrate()

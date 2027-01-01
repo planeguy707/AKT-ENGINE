@@ -4,23 +4,23 @@ from datetime import timedelta
 import httpx
 import pytest
 
-from nexus.api.app import create_app
-from nexus.app.backend import Backend
-from nexus.app.backend_main import build_server, ensure_api_token
-from nexus.contracts.api import HealthReport
-from nexus.core.clock import SimulatedClock
-from nexus.core.config import NexusConfig
-from nexus.core.errors import ConfigError
-from nexus.core.secrets import EnvSecretStore, MemorySecretStore
-from nexus.storage.database import Database
-from nexus.storage.repositories import EventStore
+from akt_engine.api.app import create_app
+from akt_engine.app.backend import Backend
+from akt_engine.app.backend_main import build_server, ensure_api_token
+from akt_engine.contracts.api import HealthReport
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.core.config import AktEngineConfig
+from akt_engine.core.errors import ConfigError
+from akt_engine.core.secrets import EnvSecretStore, MemorySecretStore
+from akt_engine.storage.database import Database
+from akt_engine.storage.repositories import EventStore
 
 pytestmark = pytest.mark.integration
 
 TOKEN = "t" * 43
 
 
-async def test_restart_preserves_event_log(config: NexusConfig, clock: SimulatedClock) -> None:
+async def test_restart_preserves_event_log(config: AktEngineConfig, clock: SimulatedClock) -> None:
     for _ in range(2):
         backend = Backend(config, clock)
         await backend.start()
@@ -38,7 +38,7 @@ async def test_restart_preserves_event_log(config: NexusConfig, clock: Simulated
 
 
 async def test_health_degrades_when_heartbeat_is_stale(
-    config: NexusConfig, clock: SimulatedClock
+    config: AktEngineConfig, clock: SimulatedClock
 ) -> None:
     backend = Backend(config, clock)
     await backend.start()
@@ -52,7 +52,7 @@ async def test_health_degrades_when_heartbeat_is_stale(
         await backend.stop()
 
 
-async def test_backend_cannot_start_twice(config: NexusConfig) -> None:
+async def test_backend_cannot_start_twice(config: AktEngineConfig) -> None:
     backend = Backend(config)
     await backend.start()
     try:
@@ -105,7 +105,7 @@ def test_api_rejects_short_tokens() -> None:
         create_app(health, "short")
 
 
-async def test_http_server_end_to_end(config: NexusConfig, free_port: int) -> None:
+async def test_http_server_end_to_end(config: AktEngineConfig, free_port: int) -> None:
     config = config.model_copy(update={"api": config.api.model_copy(update={"port": free_port})})
     server, _ = build_server(config, MemorySecretStore({"api_token": TOKEN}))
     task = asyncio.create_task(server.serve())

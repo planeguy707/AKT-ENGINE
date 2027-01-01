@@ -1,4 +1,4 @@
-# NEXUS Progress
+# AKT Engine Progress
 
 Last updated: 2027-01-01.
 
@@ -30,6 +30,18 @@ User decision: repair the defects of ADR-024. Method and evidence rule: ADR-025.
 - The repair ran on a copy whose content hash matched the live database; the checked copy then became
   the live database. SQLite `integrity_check`: ok. A second run changes nothing.
 - The remaining 50 gap ranges (10 per symbol) and 20 rejected rows are left as they are.
+
+## Before Phase 3: rename to AKT Engine (2027-01-01)
+
+The project was called NEXUS until this point. Names old and new: ADR-026. The phase reports below were
+written under the former name and keep it; replace `nexus` with `akt-engine` in their commands.
+
+Verification after the repair and the rename:
+- Windows gate and Linux gate (Docker `python:3.12-slim`, clean copy): **136 passed, 2 skipped** on both.
+  The opt-in network test passed on Windows. The opt-in keyring test was not run.
+- The renamed backend was started on a copy of the database with a temporary token: `/health` ok, paper
+  mode, live stream connected, requests without a token rejected.
+- The lockfile differs only in the project's own name; no dependency version changed.
 
 ## Phase 2: Market Data Bot (2027-01-01)
 

@@ -1,5 +1,5 @@
 ---
-description: NEXUS safety rules for AI agents, untrusted input, risk and execution
+description: AKT Engine safety rules for AI agents, untrusted input, risk and execution
 alwaysApply: true
 ---
 

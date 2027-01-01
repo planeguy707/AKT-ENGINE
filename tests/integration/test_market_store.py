@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from nexus.contracts.market import Candle, SourceRecord
-from nexus.core.clock import SimulatedClock
-from nexus.market_data.store import MarketStore
-from nexus.storage.database import Database
+from akt_engine.contracts.market import Candle, SourceRecord
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.market_data.store import MarketStore
+from akt_engine.storage.database import Database
 
 pytestmark = pytest.mark.integration
 

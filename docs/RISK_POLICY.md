@@ -1,4 +1,4 @@
-# NEXUS Risk Policy
+# AKT Engine Risk Policy
 
 Status: authoritative design. Implementation: Phase 5. Last updated: 2026-12-03.
 
@@ -38,7 +38,7 @@ Exits (including stop-loss) are always allowed when data is valid, even when ent
 ## 3. Change control
 
 - `risk_policy.yaml` is versioned in git and hashed at startup; the hash is logged and recorded.
-- Changes: edit file, run `nexus risk apply --confirm` (shows diff, records `audit_log` entry),
+- Changes: edit file, run `akt-engine risk apply --confirm` (shows diff, records `audit_log` entry),
   restart backend. There is no API endpoint, AI path or Telegram command that modifies it.
 - The research lab may propose policy changes as versioned proposals only.
 

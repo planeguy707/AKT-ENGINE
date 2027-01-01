@@ -6,14 +6,14 @@ from typing import Any
 
 import pytest
 
-from nexus.bus import EventBus
-from nexus.contracts.catalog import default_registry
-from nexus.contracts.events import EventEnvelope
-from nexus.core.clock import SimulatedClock
-from nexus.core.config import MarketDataConfig
-from nexus.market_data.store import MarketStore
-from nexus.market_data.stream import LiveCollector
-from nexus.storage.database import Database
+from akt_engine.bus import EventBus
+from akt_engine.contracts.catalog import default_registry
+from akt_engine.contracts.events import EventEnvelope
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.core.config import MarketDataConfig
+from akt_engine.market_data.store import MarketStore
+from akt_engine.market_data.stream import LiveCollector
+from akt_engine.storage.database import Database
 
 pytestmark = pytest.mark.integration
 

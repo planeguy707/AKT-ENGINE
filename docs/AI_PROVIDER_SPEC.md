@@ -1,11 +1,11 @@
-# NEXUS AI Provider Specification
+# AKT Engine AI Provider Specification
 
 Status: authoritative design. Implementation: Phase 7 (gateway), Phase 8 (search), Phases 9-10
 (agents). Last updated: 2026-12-03.
 
 ## 1. Principles
 
-- One provider-agnostic AI Gateway (`nexus.ai_gateway`). No agent imports a provider SDK.
+- One provider-agnostic AI Gateway (`akt_engine.ai_gateway`). No agent imports a provider SDK.
 - Adapters use raw HTTPX: uniform timeouts, no vendor SDK dependencies, testable with
   `httpx.MockTransport`.
 - No model name appears in Python business logic. Models are configured in `config/ai_routing.yaml`
@@ -159,7 +159,7 @@ A model may serve an operational role only after passing qualification for that 
 
 **Isolated qualification runs.** Qualification of a cloud provider that is not yet operationally
 approved is allowed only when:
-1. A human explicitly authorises the run (`nexus ai qualify <provider> --role <role> --budget-eur <n>`),
+1. A human explicitly authorises the run (`akt-engine ai qualify <provider> --role <role> --budget-eur <n>`),
    recorded in `audit_log` with the budget and test-set version.
 2. The run has its own hard budget (charged to the `qualification` category) and stops when it is
    reached.
@@ -198,7 +198,7 @@ Optional cloud provider, **disabled by default**.
 3. Dated price-table entries for every model and search type used (tokens incl. reasoning, search
    calls, sources).
 4. Qualification passed for each role (§8; isolated authorised runs are allowed before approval).
-5. User approval recorded in `audit_log` (`nexus ai approve-provider xai --role <role>`).
+5. User approval recorded in `audit_log` (`akt-engine ai approve-provider xai --role <role>`).
 
 Data sent: public market data, public news, paper-portfolio figures only (`allowed_data_classes`).
 Never secrets or credentials. Current pricing, API specifications and data-retention terms are

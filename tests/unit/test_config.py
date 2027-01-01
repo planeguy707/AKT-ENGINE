@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from nexus.core.config import NexusConfig, load_config, load_strategy_configs
-from nexus.core.errors import ConfigError, SecretNotFoundError
-from nexus.core.secrets import (
+from akt_engine.core.config import AktEngineConfig, load_config, load_strategy_configs
+from akt_engine.core.errors import ConfigError, SecretNotFoundError
+from akt_engine.core.secrets import (
     EnvSecretStore,
     MemorySecretStore,
     require_secret,
@@ -54,7 +54,7 @@ def test_live_execution_mode_does_not_exist(tmp_path: Path) -> None:
         load_config(config_dir, environ={})
 
 
-@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "nexus.example.com"])  # noqa: S104
+@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "akt_engine.example.com"])  # noqa: S104
 def test_non_loopback_bind_requires_allow_remote(tmp_path: Path, host: str) -> None:
     config_dir = _write_config(tmp_path, f"api:\n  host: {host}\n")
     with pytest.raises(ConfigError, match="allow_remote"):
@@ -79,7 +79,7 @@ def test_overlay_and_env_overrides(tmp_path: Path) -> None:
     overlay = tmp_path / "overlay.yaml"
     overlay.write_text("api:\n  port: 9100\n", encoding="utf-8")
     cfg = load_config(
-        config_dir, environ={"NEXUS_CONFIG": str(overlay), "NEXUS_DATA_DIR": "custom"}
+        config_dir, environ={"AKT_ENGINE_CONFIG": str(overlay), "AKT_ENGINE_DATA_DIR": "custom"}
     )
     assert cfg.api.port == 9100
     assert cfg.api.host == "127.0.0.1"  # untouched by overlay merge
@@ -90,7 +90,7 @@ def test_overlay_and_env_overrides(tmp_path: Path) -> None:
 def test_missing_overlay_is_an_error(tmp_path: Path) -> None:
     config_dir = _write_config(tmp_path, "")
     with pytest.raises(ConfigError, match="missing"):
-        load_config(config_dir, environ={"NEXUS_CONFIG": str(tmp_path / "nope.yaml")})
+        load_config(config_dir, environ={"AKT_ENGINE_CONFIG": str(tmp_path / "nope.yaml")})
 
 
 def test_x_mode_is_validated(tmp_path: Path) -> None:
@@ -100,7 +100,7 @@ def test_x_mode_is_validated(tmp_path: Path) -> None:
 
 
 def test_fingerprint_changes_with_config() -> None:
-    a = NexusConfig()
+    a = AktEngineConfig()
     b = a.model_copy(update={"api": a.api.model_copy(update={"port": 9999})})
     assert a.fingerprint() != b.fingerprint()
     assert len(a.fingerprint()) == 64
@@ -140,7 +140,7 @@ def test_strategy_duplicate_version_rejected(tmp_path: Path) -> None:
 def test_env_secret_store_reads_env_and_systemd_credentials(tmp_path: Path) -> None:
     (tmp_path / "telegram_token").write_text("from-credential-file\n", encoding="utf-8")
     store = EnvSecretStore(
-        {"NEXUS_SECRET_API_TOKEN": "from-env", "CREDENTIALS_DIRECTORY": str(tmp_path)}
+        {"AKT_ENGINE_SECRET_API_TOKEN": "from-env", "CREDENTIALS_DIRECTORY": str(tmp_path)}
     )
     assert store.get("api_token") == "from-env"
     assert store.get("telegram_token") == "from-credential-file"
@@ -161,6 +161,6 @@ def test_require_secret() -> None:
 
 
 def test_secret_backend_selection() -> None:
-    assert isinstance(secret_store_from_env({"NEXUS_SECRET_BACKEND": "env"}), EnvSecretStore)
+    assert isinstance(secret_store_from_env({"AKT_ENGINE_SECRET_BACKEND": "env"}), EnvSecretStore)
     with pytest.raises(ConfigError):
-        secret_store_from_env({"NEXUS_SECRET_BACKEND": "plaintext"})
+        secret_store_from_env({"AKT_ENGINE_SECRET_BACKEND": "plaintext"})

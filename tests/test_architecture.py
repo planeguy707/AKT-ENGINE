@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "nexus"
+SRC = ROOT / "src" / "akt_engine"
 
-# Which nexus packages each package may import. Packages not listed get DEFAULT_ALLOWED.
+# Which akt_engine packages each package may import. Packages not listed get DEFAULT_ALLOWED.
 # "app" is the composition root and may import anything.
 ALLOWED: dict[str, set[str] | None] = {
     "core": set(),
@@ -21,7 +21,7 @@ ALLOWED: dict[str, set[str] | None] = {
 DEFAULT_ALLOWED = {"core", "contracts"}
 
 FORBIDDEN_THIRD_PARTY = {
-    # Vendor AI SDKs: agents talk to models only through nexus.ai_gateway adapters (httpx).
+    # Vendor AI SDKs: agents talk to models only through akt_engine.ai_gateway adapters (httpx).
     "anthropic",
     "openai",
     "xai_sdk",
@@ -72,19 +72,19 @@ def test_module_boundaries() -> None:
     for path in _python_files():
         rel = path.relative_to(SRC)
         if len(rel.parts) < 2:
-            continue  # nexus/__init__.py
+            continue  # akt_engine/__init__.py
         package = rel.parts[0]
         allowed = ALLOWED.get(package, DEFAULT_ALLOWED)
         for module, line in _imports(path):
             if module.startswith("<relative"):
-                violations.append(f"{rel}:{line} relative import (use absolute nexus.* imports)")
+                violations.append(f"{rel}:{line} relative import (use akt_engine.* imports)")
                 continue
             parts = module.split(".")
-            if parts[0] != "nexus" or len(parts) == 1 or allowed is None:
+            if parts[0] != "akt_engine" or len(parts) == 1 or allowed is None:
                 continue
             target = parts[1]
             if target != package and target not in allowed:
-                violations.append(f"{rel}:{line} {package} must not import nexus.{target}")
+                violations.append(f"{rel}:{line} {package} must not import akt_engine.{target}")
     assert violations == []
 
 

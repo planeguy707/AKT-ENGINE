@@ -1,4 +1,4 @@
-# NEXUS Testing Plan
+# AKT Engine Testing Plan
 
 Status: authoritative. Last updated: 2026-12-03 (Phase 1).
 
@@ -9,7 +9,7 @@ Status: authoritative. Last updated: 2026-12-03 (Phase 1).
 1. `uv lock --check` (lockfile matches `pyproject.toml`)
 2. `ruff check .`
 3. `ruff format --check .`
-4. `mypy` (strict, all of `src/nexus`)
+4. `mypy` (strict, all of `src/akt_engine`)
 5. `pytest`
 
 CI (`.github/workflows/ci.yml`) runs the same steps on `windows-latest` and `ubuntu-latest`.
@@ -17,7 +17,7 @@ Until a remote exists, Linux is verified locally in a `python:3.12-slim` Docker 
 against a clean copy of the files git would track.
 
 Opt-in tests (not part of the default gate):
-- `NEXUS_TEST_KEYRING=1`: round-trip of a unique temporary credential in the real OS credential
+- `AKT_ENGINE_TEST_KEYRING=1`: round-trip of a unique temporary credential in the real OS credential
   store (Windows Credential Manager), deleted afterwards; asserts existing credentials are unchanged.
 
 ## 2. Test levels
@@ -82,9 +82,9 @@ See `PROGRESS.md` for the latest test counts and gate results.
 | Planned reconnect | triggers at 23 h and not one second earlier, **simulated clock only** | integration |
 | Staleness | no alert while the next bar is still forming; one event per outage; clears on recovery | integration |
 | Recovery | connection drop: backoff, reconnect, REST catch-up after each connect; a bar closing during catch-up is kept; bars missed while offline are recovered contiguously and published | integration |
-| Real network (opt-in, `NEXUS_TEST_NETWORK=1`) | public REST (time, `exchangeInfo` incl. EURUSDT, klines) and one WebSocket message against Binance | integration |
+| Real network (opt-in, `AKT_ENGINE_TEST_NETWORK=1`) | public REST (time, `exchangeInfo` incl. EURUSDT, klines) and one WebSocket message against Binance | integration |
 | Dead letter | handler failing `max_attempts` times is dead-lettered and not replayed | unit |
 | Boundaries | market data imports only allowed packages; source literals only use allowlisted hosts | architecture |
 
 Data acceptance checks run by hand and recorded in `PROGRESS.md`: per-symbol coverage,
-`nexus data verify`, full REST-versus-archive comparison, SQLite integrity check, query timings.
+`akt-engine data verify`, full REST-versus-archive comparison, SQLite integrity check, query timings.

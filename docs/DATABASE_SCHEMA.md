@@ -1,4 +1,4 @@
-# NEXUS Database Schema
+# AKT Engine Database Schema
 
 Status: authoritative. Last updated: 2027-01-01 (Phase 2). Migration head: `0002`.
 
@@ -6,14 +6,14 @@ Status: authoritative. Last updated: 2027-01-01 (Phase 2). Migration head: `0002
 
 | Store | Location | Purpose |
 |---|---|---|
-| Operational DB | `data/nexus.db` (SQLite, WAL) | System state, events, signals, decisions, ledger |
+| Operational DB | `data/akt_engine.db` (SQLite, WAL) | System state, events, signals, decisions, ledger |
 | Research DB | `data/research.db` (Phase 13) | Experiments, trial counts, proposals; separate file so research never contends for the operational writer lock |
 | Historical candles | `candles` table in the operational DB (ADR-020; Parquet was dropped) | Validated history from `data.binance.vision` plus REST and live bars, with per-row provenance. Backtest dataset manifests (Phase 4) hash a query over this table |
-| Logs | `data/logs/nexus.jsonl` | JSON lines, rotated 10 MB × 5 |
+| Logs | `data/logs/akt_engine.jsonl` | JSON lines, rotated 10 MB × 5 |
 
 ## 2. Conventions
 
-- SQLAlchemy 2.0 models in `nexus.storage.models`; migrations in `nexus.storage.migrations`
+- SQLAlchemy 2.0 models in `akt_engine.storage.models`; migrations in `akt_engine.storage.migrations`
   (Alembic, batch mode for SQLite). Models and migrations must match (test enforced).
 - Connection pragmas: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`,
   `busy_timeout=5000`.
@@ -36,7 +36,7 @@ Status: authoritative. Last updated: 2027-01-01 (Phase 2). Migration head: `0002
 | event_type | VARCHAR(64) idx | |
 | schema_version | INTEGER | |
 | occurred_at | UTCDateTime | Source time |
-| observed_at | UTCDateTime idx | NEXUS time |
+| observed_at | UTCDateTime idx | AKT Engine time |
 | correlation_id | UUID idx | |
 | causation_id | UUID null | |
 | source_module | VARCHAR(64) | |
@@ -80,7 +80,7 @@ for every archive bar; the 38 differing bars are listed in ADR-024 and were repa
 | open, high, low, close, volume, quote_volume | Decimal |
 | trades, taker_buy_base, taker_buy_quote | Binance kline fields |
 | source_kind, source_ref | `archive_monthly`, `archive_daily`, `rest`, `ws`; archive URL or request range |
-| ingested_at | NEXUS time |
+| ingested_at | AKT Engine time |
 | quality_flags | Migration 0003. Comma-separated `corrected`, `restored`, `irregular_close`, `late_trades`; null means stored as published |
 
 Insert-only, except for the verified repair of ADR-025. A later row with the same key and identical values is counted and ignored; a row

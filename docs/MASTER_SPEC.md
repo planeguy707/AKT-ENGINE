@@ -1,4 +1,4 @@
-# NEXUS Master Specification
+# AKT Engine Master Specification
 
 Status: authoritative. Last updated: 2026-12-03 (Phase 1).
 If any other document, code comment or AI instruction conflicts with this file, this file wins
@@ -6,12 +6,12 @@ until it is changed through a recorded decision in `DECISIONS.md`.
 
 ## 1. Purpose
 
-NEXUS is a modular, multi-agent cryptocurrency **trading research and paper-trading** platform
+AKT Engine is a modular, multi-agent cryptocurrency **trading research and paper-trading** platform
 with a native Windows desktop application. It collects market data and external intelligence,
 evaluates simple deterministic strategies, uses AI agents to interpret evidence, and simulates
 trading a virtual portfolio under deterministic risk controls.
 
-NEXUS does not assume profitability. Finding that no strategy has an edge after costs is a valid
+AKT Engine does not assume profitability. Finding that no strategy has an edge after costs is a valid
 and documented outcome.
 
 ## 2. Hard boundaries (non-negotiable in this version)
@@ -105,7 +105,7 @@ Caps are enforced by the AI Gateway budget ledger, not by convention.
 
 Status: architectural requirement recorded 2027-01-01 (ADR-023). No implementation now.
 
-NEXUS will eventually support equities research and paper trading, including fundamental analysis
+AKT Engine will eventually support equities research and paper trading, including fundamental analysis
 based on SEC EDGAR filings. This is a future expansion milestone (ROADMAP Phase 16). It starts only
 after the cryptocurrency system has been validated (Phase 14 results report accepted by the user).
 

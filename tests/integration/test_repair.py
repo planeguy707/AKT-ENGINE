@@ -12,11 +12,11 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from nexus.contracts.market import Candle, SourceRecord
-from nexus.core.clock import SimulatedClock, to_epoch_ms
-from nexus.core.config import MarketDataConfig
-from nexus.market_data.normalize import CLOSE_TIME_PROBLEM
-from nexus.market_data.repair import (
+from akt_engine.contracts.market import Candle, SourceRecord
+from akt_engine.core.clock import SimulatedClock, to_epoch_ms
+from akt_engine.core.config import MarketDataConfig
+from akt_engine.market_data.normalize import CLOSE_TIME_PROBLEM
+from akt_engine.market_data.repair import (
     INCOMPLETE,
     LATE_TRADES,
     REJECTED,
@@ -26,9 +26,9 @@ from nexus.market_data.repair import (
     bars_from_trades,
     repair_targets,
 )
-from nexus.market_data.store import MarketStore
-from nexus.storage.database import Database
-from nexus.storage.models import CandleRow, DataQualityIssueRow, DatasetRevisionRow
+from akt_engine.market_data.store import MarketStore
+from akt_engine.storage.database import Database
+from akt_engine.storage.models import CandleRow, DataQualityIssueRow, DatasetRevisionRow
 
 pytestmark = pytest.mark.integration
 

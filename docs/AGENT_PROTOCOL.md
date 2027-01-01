@@ -1,9 +1,9 @@
-# NEXUS Agent Protocol
+# AKT Engine Agent Protocol
 
 Status: authoritative. Last updated: 2026-12-03 (Phase 1).
 Implemented so far: event envelope, payload registry, system events (Phase 1).
 
-## 1. Event envelope (implemented: `nexus.contracts.events`)
+## 1. Event envelope (implemented: `akt_engine.contracts.events`)
 
 Every event crossing a module boundary is an immutable `EventEnvelope`:
 
@@ -13,7 +13,7 @@ Every event crossing a module boundary is an immutable `EventEnvelope`:
 | `event_type` | PascalCase name registered in the catalog |
 | `schema_version` | Integer ≥ 1; payload schemas are versioned, never edited in place |
 | `occurred_at` | When it happened at the source (market or publication time), aware UTC |
-| `observed_at` | When NEXUS received or produced it, aware UTC |
+| `observed_at` | When AKT Engine received or produced it, aware UTC |
 | `correlation_id` | Shared by all events of one opportunity or workflow |
 | `causation_id` | `event_id` of the event that caused this one |
 | `source_module` | Producing module (`snake_case`) |
@@ -21,7 +21,7 @@ Every event crossing a module boundary is an immutable `EventEnvelope`:
 
 Rules:
 - Envelopes and payloads forbid unknown fields. Naive datetimes are rejected.
-- `nexus.contracts.catalog.ALL_PAYLOAD_TYPES` is the single list of accepted payloads.
+- `akt_engine.contracts.catalog.ALL_PAYLOAD_TYPES` is the single list of accepted payloads.
   Unregistered types cannot be created, published or subscribed to.
 - The bus re-validates the payload on publish, persists, then dispatches. Delivery semantics:
   `ARCHITECTURE.md` §6.1.
@@ -60,7 +60,7 @@ Every transition is one database transaction followed by one event.
 ## 4. Identity and idempotency
 
 - Deterministic IDs are UUIDv5 over canonical JSON `[kind, {fields, sorted}]`
-  (`nexus.core.ids.deterministic_id`). JSON encoding is injective, so different field sets can
+  (`akt_engine.core.ids.deterministic_id`). JSON encoding is injective, so different field sets can
   never collide by encoding; a collision would require a SHA-1 collision inside UUIDv5.
 - `signal_id(exchange, symbol, timeframe, strategy_id, strategy_version, bar_open_ms)`
   identifies one logical signal. Canonical forms are enforced so retries are idempotent:
@@ -106,7 +106,7 @@ Citation presence alone never establishes credibility.
 
 1. **Extraction.** Each intel item yields atomic claims (who, what, when, quantity) with the
    source URL and the passage the claim was extracted from.
-2. **Retrieval.** The cited source is fetched by NEXUS itself (allowlisted domains, size and time
+2. **Retrieval.** The cited source is fetched by AKT Engine itself (allowlisted domains, size and time
    limits, no script execution), not trusted from the model's summary.
 3. **Support check.** A deterministic first pass (does the quoted passage exist in the fetched
    document; do numbers, dates and named entities match) followed, when needed, by an AI

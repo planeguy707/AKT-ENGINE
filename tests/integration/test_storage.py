@@ -11,13 +11,13 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from sqlalchemy import Column, Integer, MetaData, Table, insert, inspect, select, text
 
-from nexus.contracts.catalog import default_registry
-from nexus.contracts.system import SystemStarted
-from nexus.core.clock import SimulatedClock
-from nexus.storage.database import MIGRATIONS_DIR, Database
-from nexus.storage.models import Base
-from nexus.storage.repositories import AuditLog, EventStore, IdempotencyKeys, SystemState
-from nexus.storage.types import DecimalText, UTCDateTime
+from akt_engine.contracts.catalog import default_registry
+from akt_engine.contracts.system import SystemStarted
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.storage.database import MIGRATIONS_DIR, Database
+from akt_engine.storage.models import Base
+from akt_engine.storage.repositories import AuditLog, EventStore, IdempotencyKeys, SystemState
+from akt_engine.storage.types import DecimalText, UTCDateTime
 
 pytestmark = pytest.mark.integration
 

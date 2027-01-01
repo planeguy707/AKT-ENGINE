@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from nexus.core.clock import SimulatedClock
-from nexus.core.config import NexusConfig, load_config
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.core.config import AktEngineConfig, load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,8 +16,8 @@ def clock() -> SimulatedClock:
 
 
 @pytest.fixture
-def config(tmp_path: Path) -> NexusConfig:
-    cfg = load_config(ROOT / "config", environ={"NEXUS_DATA_DIR": str(tmp_path / "data")})
+def config(tmp_path: Path) -> AktEngineConfig:
+    cfg = load_config(ROOT / "config", environ={"AKT_ENGINE_DATA_DIR": str(tmp_path / "data")})
     # Default gate tests never open live market-data sockets.
     md = cfg.market_data.model_copy(update={"enabled": False})
     return cfg.model_copy(

@@ -1,5 +1,5 @@
-# NEXUS default configuration. Non-secret values only.
-# Override locally in config/local.yaml (gitignored) or point NEXUS_CONFIG at another file.
+# AKT Engine default configuration. Non-secret values only.
+# Override locally in config/local.yaml (gitignored) or point AKT_ENGINE_CONFIG at another file.
 # Unknown keys are rejected at startup.
 
 environment: development   # development | server

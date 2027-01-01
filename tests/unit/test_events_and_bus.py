@@ -2,12 +2,12 @@ from uuid import UUID
 
 import pytest
 
-from nexus.bus import EventBus
-from nexus.contracts.catalog import default_registry
-from nexus.contracts.events import EventEnvelope, EventPayload, EventRegistry
-from nexus.contracts.system import SystemStarted, SystemStopped
-from nexus.core.clock import SimulatedClock
-from nexus.core.errors import SchemaError
+from akt_engine.bus import EventBus
+from akt_engine.contracts.catalog import default_registry
+from akt_engine.contracts.events import EventEnvelope, EventPayload, EventRegistry
+from akt_engine.contracts.system import SystemStarted, SystemStopped
+from akt_engine.core.clock import SimulatedClock
+from akt_engine.core.errors import SchemaError
 
 FINGERPRINT = "a" * 64
 

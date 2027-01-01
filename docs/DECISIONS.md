@@ -1,4 +1,4 @@
-# NEXUS Architecture Decision Records
+# AKT Engine Architecture Decision Records
 
 Format: context, decision, alternatives, consequences. Superseded decisions stay, marked as such.
 
@@ -134,7 +134,7 @@ incomplete); deploy VPS in Phase 2 (rejected for scope).
 
 ## ADR-021 Binance public market-data verification (2026-12-04, accepted)
 Verified against official docs and live endpoints on 2026-12-04:
-- REQUEST_WEIGHT limit: 6000/min per IP; NEXUS budgets 3000/min by default.
+- REQUEST_WEIGHT limit: 6000/min per IP; AKT Engine budgets 3000/min by default.
 - HTTP 429 with Retry-After (backoff); 418 IP ban / 403 WAF: stop, do not retry.
 - Public hosts only: `data-api.binance.vision` (REST), `data-stream.binance.vision` (WS),
   `data.binance.vision` (archives). No API keys.
@@ -239,3 +239,24 @@ Records:
 
 Consequence: research code can include or exclude flagged bars, and any result can be traced to the
 data before or after the repair.
+
+## ADR-026 Project renamed from NEXUS to AKT Engine (2027-01-01, accepted; user decision)
+| Item | Before | Now |
+|---|---|---|
+| Brand | NEXUS | AKT Engine |
+| Python package | `nexus` | `akt_engine` |
+| Distribution and CLI | `nexus` | `akt-engine` |
+| Backend command | `nexus-backend` | `akt-engine-backend` |
+| Desktop package (Phase 12) | `nexus_gui` | `akt_engine_gui` |
+| Environment variables | `NEXUS_*` | `AKT_ENGINE_*` |
+| Database, log | `nexus.db`, `nexus.jsonl` | `akt_engine.db`, `akt_engine.jsonl` |
+| Credential store service | `nexus` | `akt_engine` |
+
+Unchanged: table names, migration ids, event types, and the UUID namespace value behind all
+deterministic ids (pinned by a test). The old name was not stored anywhere in the database.
+
+No aliases for the old names: nothing outside this repository used them. The local API token is stored
+under the service name, so the next backend start creates a new one. The old credential is left in the
+Windows Credential Manager for the user to delete.
+
+Git history, tags and the finished phase reports in PROGRESS.md keep the former name.
