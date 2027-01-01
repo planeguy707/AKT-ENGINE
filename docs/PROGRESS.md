@@ -11,7 +11,29 @@ Last updated: 2027-01-01.
 | 2 Market Data Bot | **Complete, awaiting user review**; tag `v0.2.0-market-data` |
 | 3-15 | Not started |
 
+## Before Phase 3: history repair (2027-01-01)
+
+User decision: repair the defects of ADR-024. Method and evidence rule: ADR-025.
+
+| Symbol | Bars before | Bars after | Replaced | Restored | Gap ranges after |
+|---|---|---|---|---|---|
+| BTCUSDT | 55,488 | 55,490 | 7 | 2 | 10 |
+| ETHUSDT | 55,488 | 55,490 | 7 | 2 | 10 |
+| XRPUSDT | 55,489 | 55,490 | 7 | 1 | 10 |
+| SOLUSDT | 55,488 | 55,490 | 7 | 2 | 10 |
+| EURUSDT | 55,488 | 55,490 | 10 | 2 | 10 |
+
+- All 47 bars agree in the daily archive, REST and a rebuild from individual trades. One of them, BTCUSDT
+  2021-12-24 04:00, needed a pinned exception for two trades stamped 10.5 s after the hour (ADR-025).
+- Compared with a backup taken before the repair: 38 rows changed, 9 added, 0 lost, every other candle
+  identical. All 38 original rows are recoverable from the correction records. Events untouched.
+- The repair ran on a copy whose content hash matched the live database; the checked copy then became
+  the live database. SQLite `integrity_check`: ok. A second run changes nothing.
+- The remaining 50 gap ranges (10 per symbol) and 20 rejected rows are left as they are.
+
 ## Phase 2: Market Data Bot (2027-01-01)
+
+The figures below are from before the repair above.
 
 ### Delivered
 - Public, unauthenticated Binance Spot data only: REST, WebSocket, `data.binance.vision` archives.
@@ -78,8 +100,6 @@ Last updated: 2027-01-01.
 
 ### Known limitations
 - 1h timeframe and five symbols only (configurable, but untested beyond that).
-- 38 stored bars are incomplete and 9 real hours are missing (ADR-024). Repair needs a user decision
-  before strategy work relies on this history.
 - A bar that is missed live and followed by a stored bar is not refetched by catch-up; the next
   `nexus data backfill` recovers it from the daily archive.
 - No derived timeframes, order book, trades or futures data.

@@ -164,7 +164,7 @@ Decision: `dispatch_attempts` and `dead_lettered` on `event_log`. After `max_att
 (default 5) failed deliveries the event is parked (`dispatched=true`, `dead_lettered=true`)
 and no longer replayed. Alert logged.
 
-## ADR-024 Known defects in the stored history; kept as published (2027-01-01, accepted; repair policy open)
+## ADR-024 Known defects in the stored history; kept as published (2027-01-01, accepted; repaired by ADR-025)
 Method: every stored archive bar (274,004) was compared with REST `/api/v3/klines`. All 11 gap
 dates were checked against raw REST output and public Binance notices.
 
@@ -210,4 +210,32 @@ Notice IDs are paths under `https://www.binance.com/en/support/announcement/deta
 
 Decision: store what was published and checksummed, and change nothing silently. Open for the user
 before strategy work: (a) replace the 38 incomplete bars from the daily archive as a new recorded
-revision, and (b) accept the 9 real hours of 2021-08-13 and 2021-12-24 with a recorded flag.
+revision, and (b) accept the 9 real hours of 2021-08-13 and 2021-12-24 with a recorded flag. Both were approved
+on 2027-01-01 and are carried out by ADR-025.
+
+## ADR-025 Verified repair of the stored history (2027-01-01, accepted; user decision)
+Decision: replace the 38 incomplete bars and restore the 9 real hours of ADR-024. The other 20 rejected
+rows (no volume, or about one minute of trading) stay out, and no gap is filled.
+
+Evidence rule: a bar is accepted only if three sources agree on every value: the daily kline archive
+(SHA-256 checked), REST, and a bar rebuilt from the archive of individual trades (SHA-256 checked).
+All 47 bars are verified before anything is written, and all are written in one transaction. One
+failure changes nothing.
+
+One pinned exception: BTCUSDT 2021-12-24 04:00. Trades 1199848757 and 1199848758 (0.03061 BTC) are
+counted in that bar by the kline archive and REST, but are stamped 05:00:10.512, when trading restarted
+after the halt. They are assigned to the 04:00 bar by trade id. The repair also checks that the 05:00
+bar equals its trades without these two, so they are counted once. The bar carries the flag
+`late_trades`. The first rehearsal stopped on this bar; the tolerance was not widened.
+
+Records:
+- The original row, or the rejected row, is copied in full into a `data_quality_issues` row of kind
+  `correction`, with the evidence URLs and checksums. The original `invalid` issues stay.
+- Each symbol gets a `dataset_revisions` row of kind `repair`, ref `repair:adr-024:v1`. A second run
+  does nothing.
+- `candles.quality_flags` marks every touched bar. Close times are stored as published in the daily
+  archive, so 8 of the 9 restored bars (and 2020-12-21 13:00, when trading halted at 13:47) carry
+  `irregular_close`.
+
+Consequence: research code can include or exclude flagged bars, and any result can be traced to the
+data before or after the repair.

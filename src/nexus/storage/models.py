@@ -126,6 +126,9 @@ class CandleRow(Base):
     taker_buy_quote: Mapped[Decimal] = mapped_column(DecimalText)
     source_kind: Mapped[str] = mapped_column(String(32))
     source_ref: Mapped[str] = mapped_column(String(512))
+    # Comma-separated: corrected | restored | irregular_close | late_trades.
+    # NULL means stored as published.
+    quality_flags: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ingested_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
@@ -137,7 +140,9 @@ class DataQualityIssueRow(Base):
     exchange: Mapped[str] = mapped_column(String(32))
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     timeframe: Mapped[str] = mapped_column(String(8))
-    kind: Mapped[str] = mapped_column(String(32), index=True)  # gap | invalid | conflict
+    kind: Mapped[str] = mapped_column(
+        String(32), index=True
+    )  # gap | invalid | conflict | correction
     open_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     end_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     details: Mapped[dict[str, Any]] = mapped_column(JSON)

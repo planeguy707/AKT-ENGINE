@@ -12,7 +12,7 @@ from nexus.core.config import MarketDataConfig
 from nexus.core.errors import NexusError
 from nexus.core.ids import timeframe_ms
 from nexus.market_data.http import RateLimitedClient
-from nexus.market_data.normalize import Invalid, parse_rows
+from nexus.market_data.normalize import Invalid, parse_kline_row, parse_rows
 
 KLINES_WEIGHT = 2
 KLINES_LIMIT = 1000
@@ -88,6 +88,24 @@ class BinancePublic:
                 return
             cursor = last_open + step
 
+    async def raw_kline(self, symbol: str, open_ms: int) -> Candle | None:
+        """One bar exactly as REST reports it, without validation."""
+        response = await self._http.get(
+            f"{self._cfg.rest_base_url}/api/v3/klines",
+            params={
+                "symbol": symbol,
+                "interval": self._cfg.timeframe,
+                "startTime": open_ms,
+                "endTime": open_ms,
+            },
+            weight=KLINES_WEIGHT,
+        )
+        assert response is not None
+        rows: list[list[Any]] = response.json()
+        if len(rows) != 1:
+            return None
+        return parse_kline_row(rows[0], self._cfg.exchange, symbol, self._cfg.timeframe)
+
     def monthly_url(self, symbol: str, year: int, month: int) -> str:
         tf = self._cfg.timeframe
         return (
@@ -100,6 +118,12 @@ class BinancePublic:
         return (
             f"{self._cfg.archive_base_url}/data/spot/daily/klines/{symbol}/{tf}/"
             f"{symbol}-{tf}-{day.isoformat()}.zip"
+        )
+
+    def agg_trades_url(self, symbol: str, day: date) -> str:
+        return (
+            f"{self._cfg.archive_base_url}/data/spot/daily/aggTrades/{symbol}/"
+            f"{symbol}-aggTrades-{day.isoformat()}.zip"
         )
 
     async def archive_checksum(self, url: str) -> str | None:

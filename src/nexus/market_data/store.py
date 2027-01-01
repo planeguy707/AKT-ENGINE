@@ -1,12 +1,15 @@
 """Candle persistence: idempotent inserts, conflict recording, gap detection. Never invents bars."""
 
+import hashlib
+import json
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Select, delete, func, select
 from sqlalchemy.orm import Session
 
-from nexus.contracts.market import Candle, Instrument, SourceRecord, UpsertResult
+from nexus.contracts.market import Candle, Correction, Instrument, SourceRecord, UpsertResult
+from nexus.core.errors import NexusError
 from nexus.core.ids import timeframe_ms
 from nexus.market_data.normalize import Invalid, candle_values, find_gaps
 from nexus.storage.database import Database
@@ -213,6 +216,134 @@ class MarketStore:
             )
 
         return await self._db.write(write)
+
+    async def apply_corrections(
+        self, corrections: list[Correction], *, ref: str, reason: str, at: datetime
+    ) -> UpsertResult:
+        """Apply verified corrections in one transaction, all or nothing.
+
+        Every original row is copied into a "correction" issue before it changes, and each symbol
+        gets a dataset revision (inserted = restored bars, conflicts = replaced bars).
+        """
+
+        def write(s: Session) -> UpsertResult:
+            inserted = identical = replaced = 0
+            by_symbol: dict[tuple[str, str, str], list[Correction]] = {}
+            for item in corrections:
+                c = item.candle
+                by_symbol.setdefault((c.exchange, c.symbol, c.timeframe), []).append(item)
+            for (exchange, symbol, timeframe), items in by_symbol.items():
+                n_new = n_same = n_replaced = 0
+                rejected = {
+                    issue.details["row"]["open_ms"]: issue
+                    for issue in s.scalars(
+                        select(DataQualityIssueRow).where(
+                            DataQualityIssueRow.exchange == exchange,
+                            DataQualityIssueRow.symbol == symbol,
+                            DataQualityIssueRow.timeframe == timeframe,
+                            DataQualityIssueRow.kind == "invalid",
+                        )
+                    )
+                    if isinstance(issue.details["row"], dict)
+                }
+                for item in items:
+                    c = item.candle
+                    label = f"{symbol} open_ms={c.open_ms}"
+                    row = s.execute(
+                        select(CandleRow).where(
+                            CandleRow.exchange == exchange,
+                            CandleRow.symbol == symbol,
+                            CandleRow.timeframe == timeframe,
+                            CandleRow.open_ms == c.open_ms,
+                        )
+                    ).scalar_one_or_none()
+                    if row is not None and _row_values(row) == candle_values(c):
+                        n_same += 1
+                        continue
+                    if (row is not None) != (item.action == "replaced"):
+                        raise NexusError(f"cannot apply {item.action!r} correction: {label}")
+                    original: dict[str, Any]
+                    if row is not None:
+                        original = {
+                            "row": _to_candle(row).model_dump(mode="json"),
+                            "source_kind": row.source_kind,
+                            "source_ref": row.source_ref,
+                            "ingested_at": row.ingested_at.isoformat(),
+                            "quality_flags": row.quality_flags,
+                        }
+                        n_replaced += 1
+                    else:
+                        issue = rejected.get(c.open_ms)
+                        if issue is None:
+                            raise NexusError(f"no rejected source row to restore: {label}")
+                        original = {**issue.details, "issue_id": issue.id}
+                        row = CandleRow(
+                            exchange=exchange,
+                            symbol=symbol,
+                            timeframe=timeframe,
+                            open_ms=c.open_ms,
+                        )
+                        s.add(row)
+                        n_new += 1
+                    row.close_ms = c.close_ms
+                    row.open, row.high, row.low, row.close = c.open, c.high, c.low, c.close
+                    row.volume, row.quote_volume, row.trades = c.volume, c.quote_volume, c.trades
+                    row.taker_buy_base, row.taker_buy_quote = c.taker_buy_base, c.taker_buy_quote
+                    row.source_kind, row.source_ref = "archive_daily", item.source_ref
+                    row.quality_flags = ",".join(item.flags)
+                    row.ingested_at = at
+                    s.add(
+                        DataQualityIssueRow(
+                            recorded_at=at,
+                            exchange=exchange,
+                            symbol=symbol,
+                            timeframe=timeframe,
+                            kind="correction",
+                            open_ms=c.open_ms,
+                            end_ms=c.close_ms,
+                            details={
+                                "revision": ref,
+                                "reason": reason,
+                                "original": original,
+                                "correction": item.model_dump(mode="json"),
+                            },
+                        )
+                    )
+                content = json.dumps([i.model_dump(mode="json") for i in items], sort_keys=True)
+                s.add(
+                    DatasetRevisionRow(
+                        recorded_at=at,
+                        exchange=exchange,
+                        symbol=symbol,
+                        timeframe=timeframe,
+                        kind="repair",
+                        ref=ref,
+                        sha256=hashlib.sha256(content.encode()).hexdigest(),
+                        period_start_ms=min(i.candle.open_ms for i in items),
+                        period_end_ms=max(i.candle.open_ms for i in items),
+                        inserted=n_new,
+                        identical=n_same,
+                        conflicts=n_replaced,
+                        invalid=0,
+                        status="completed",
+                    )
+                )
+                inserted, identical = inserted + n_new, identical + n_same
+                replaced += n_replaced
+            return UpsertResult(inserted=inserted, identical=identical, conflicts=replaced)
+
+        return await self._db.write(write)
+
+    async def flag_counts(self) -> dict[str, int]:
+        def query(s: Session) -> dict[str, int]:
+            rows = s.execute(
+                select(CandleRow.quality_flags, func.count())
+                .where(CandleRow.quality_flags.is_not(None))
+                .group_by(CandleRow.quality_flags)
+            )
+            return {str(flags): count for flags, count in rows}
+
+        return await self._db.read(query)
 
     async def revision_completed(self, ref: str) -> bool:
         def query(s: Session) -> bool:

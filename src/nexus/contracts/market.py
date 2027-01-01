@@ -1,14 +1,14 @@
 """Market data contracts. One Candle format for archive, REST and WebSocket sources."""
 
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from nexus.contracts.events import EventPayload
 
 SourceKind = Literal["archive_monthly", "archive_daily", "rest", "ws"]
-IssueKind = Literal["gap", "invalid", "conflict"]
+IssueKind = Literal["gap", "invalid", "conflict", "correction"]
 
 
 class _Frozen(BaseModel):
@@ -68,6 +68,16 @@ class UpsertResult(_Frozen):
     conflicts: int = 0
     invalid: int = 0
     inserted_candles: tuple[Candle, ...] = ()
+
+
+class Correction(_Frozen):
+    """One verified change to stored history. The original is kept in data_quality_issues."""
+
+    action: Literal["replaced", "restored"]
+    candle: Candle
+    flags: tuple[str, ...]
+    source_ref: str
+    evidence: dict[str, Any]
 
 
 class MarketBarClosed(EventPayload):

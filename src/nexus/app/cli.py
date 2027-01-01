@@ -12,6 +12,7 @@ from nexus.core.errors import NexusError
 from nexus.market_data.backfill import Backfiller
 from nexus.market_data.binance import BinancePublic
 from nexus.market_data.http import RateLimitedClient
+from nexus.market_data.repair import Repairer
 from nexus.market_data.store import MarketStore
 from nexus.storage.database import Database
 
@@ -65,6 +66,32 @@ async def _data_backfill() -> int:
     return 0
 
 
+async def _data_repair() -> int:
+    config = load_config()
+    db = Database.sqlite(config.db_path)
+    db.migrate()
+    clock = SystemClock()
+    client = httpx.AsyncClient(timeout=120.0, headers={"User-Agent": "nexus/0.2"})
+    try:
+        http = RateLimitedClient(
+            client, clock, max_weight_per_minute=config.market_data.max_weight_per_minute
+        )
+        api = BinancePublic(http, config.market_data)
+        result = await Repairer(api, MarketStore(db), config.market_data, clock).run()
+    finally:
+        await client.aclose()
+        db.close()
+    if result is None:
+        print("repair already applied")
+    else:
+        print(
+            f"repair done  replaced={result.conflicts} restored={result.inserted} "
+            f"already_correct={result.identical}"
+        )
+    await _data_verify()  # refresh the gap records
+    return 0
+
+
 async def _data_status() -> int:
     config = load_config()
     db = Database.sqlite(config.db_path)
@@ -80,6 +107,7 @@ async def _data_status() -> int:
             print(f"{symbol}: bars={count} first={first_s} last={last_s}")
         issues = await store.issue_counts()
         print(f"quality issues: {issues or '{}'}")
+        print(f"flagged bars: {await store.flag_counts() or '{}'}")
         size = config.db_path.stat().st_size if config.db_path.exists() else 0
         print(f"db path: {config.db_path}  size_bytes={size}")
     finally:
@@ -132,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     data = sub.add_parser("data", help="market data").add_subparsers(dest="action", required=True)
     data.add_parser("backfill", help="download and store historical candles")
+    data.add_parser("repair", help="apply verified corrections to known bad bars (ADR-024)")
     data.add_parser("status", help="show candle coverage")
     data.add_parser("verify", help="re-scan for gaps (never fills them)")
     sub.add_parser("backend", help="run the backend (same as nexus-backend)")
@@ -148,6 +177,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "data":
             if args.action == "backfill":
                 return asyncio.run(_data_backfill())
+            if args.action == "repair":
+                return asyncio.run(_data_repair())
             if args.action == "status":
                 return asyncio.run(_data_status())
             if args.action == "verify":

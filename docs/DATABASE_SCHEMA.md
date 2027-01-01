@@ -62,11 +62,11 @@ their own write transaction so the claim and the guarded effect commit together.
 Note: migration `0001` was amended in Phase 1.1 (added `event_log.dispatched`) before the first
 commit; no database had been deployed. From the first commit on, migrations are append-only.
 
-## 3b. Market data tables (implemented, migration 0002, Phase 2)
+## 3b. Market data tables (implemented, migrations 0002 and 0003)
 
 Market timestamps are int64 epoch milliseconds (UTC). Prices and volumes are `DecimalText`.
 Historical archive rows and live rows share one format (`canonical_decimal`), compared with REST
-for every archive bar; the 38 differing bars are listed in ADR-024.
+for every archive bar; the 38 differing bars are listed in ADR-024 and were repaired by ADR-025.
 
 ### `instruments`
 `exchange`, `symbol` (unique together), `base_asset`, `quote_asset`, `status`, `tick_size`,
@@ -76,25 +76,28 @@ for every archive bar; the 38 differing bars are listed in ADR-024.
 | Column | Notes |
 |---|---|
 | exchange, symbol, timeframe, open_ms | Unique together (idempotent upsert key) |
-| close_ms | Must equal `open_ms + timeframe - 1` (validator) |
+| close_ms | Must equal `open_ms + timeframe - 1` (validator), except on bars flagged `irregular_close` |
 | open, high, low, close, volume, quote_volume | Decimal |
 | trades, taker_buy_base, taker_buy_quote | Binance kline fields |
 | source_kind, source_ref | `archive_monthly`, `archive_daily`, `rest`, `ws`; archive URL or request range |
 | ingested_at | NEXUS time |
+| quality_flags | Migration 0003. Comma-separated `corrected`, `restored`, `irregular_close`, `late_trades`; null means stored as published |
 
-Insert-only. A later row with the same key and identical values is counted and ignored; a row
+Insert-only, except for the verified repair of ADR-025. A later row with the same key and identical values is counted and ignored; a row
 with different values keeps the first and logs a `conflict` issue. Invalid rows are never stored.
 
 ### `data_quality_issues`
-`id`, `recorded_at`, `exchange`, `symbol`, `timeframe`, `kind` (`gap`, `invalid`, `conflict`),
+`id`, `recorded_at`, `exchange`, `symbol`, `timeframe`, `kind` (`gap`, `invalid`, `conflict`, `correction`),
 `open_ms`, `end_ms` (both nullable; null for `invalid`, whose rejected row and reasons are in `details`), `details` JSON. Gaps are recorded, never filled. Re-running gap
-detection replaces the prior gap rows for the symbol instead of duplicating them.
+detection replaces the prior gap rows for the symbol instead of duplicating them. A `correction` holds
+the full original row and the evidence for the new one.
 
 ### `dataset_revisions`
 `id`, `exchange`, `symbol`, `timeframe`, `kind`, `ref` (archive URL or request range), `sha256`
 (archives), `period_start_ms`, `period_end_ms`, `inserted`, `identical`, `conflicts`,
 `invalid`, `status` (`completed` | `failed`), `recorded_at`. Backfill skips refs that
-already have a completed revision, which is how it resumes.
+already have a completed revision, which is how it resumes. Kind `repair` records corrections:
+`inserted` counts restored bars, `conflicts` counts replaced bars, `sha256` covers the corrections.
 
 ## 4. Planned tables
 

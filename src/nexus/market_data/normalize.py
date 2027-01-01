@@ -8,7 +8,7 @@ import csv
 import io
 import itertools
 import zipfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -21,6 +21,8 @@ from nexus.core.money import canonical_decimal
 # Spot archive files switched to microseconds on 2025-01-01. Millisecond timestamps stay below
 # 1e14 until the year 5138; microsecond timestamps since 1973 are above it.
 _MICROS_THRESHOLD = 10**14
+
+CLOSE_TIME_PROBLEM = "close time != open time + interval - 1 ms"
 
 Invalid = tuple[object, list[str]]
 
@@ -96,7 +98,7 @@ def validate_candle(c: Candle) -> list[str]:
         if c.open_ms % step:
             problems.append("open time not aligned to timeframe")
         if c.close_ms != c.open_ms + step - 1:
-            problems.append("close time != open time + interval - 1 ms")
+            problems.append(CLOSE_TIME_PROBLEM)
     if min(c.open, c.high, c.low, c.close) <= 0:
         problems.append("non-positive price")
     if c.high < max(c.open, c.close, c.low) or c.low > min(c.open, c.close, c.high):
@@ -129,15 +131,20 @@ def parse_rows(
     return candles, invalid
 
 
-def parse_archive_zip(
-    data: bytes, exchange: str, symbol: str, timeframe: str
-) -> tuple[list[Candle], list[Invalid]]:
+def archive_rows(data: bytes) -> Iterator[list[str]]:
+    """Raw CSV rows of a single-file archive, streamed because trade files are large."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         names = [n for n in archive.namelist() if n.endswith(".csv")]
         if len(names) != 1:
             raise ValueError(f"expected exactly one CSV in archive, found {names}")
-        text = archive.read(names[0]).decode("utf-8")
-    return parse_rows(csv.reader(io.StringIO(text)), exchange, symbol, timeframe)
+        with archive.open(names[0]) as raw:
+            yield from csv.reader(io.TextIOWrapper(raw, encoding="utf-8", newline=""))
+
+
+def parse_archive_zip(
+    data: bytes, exchange: str, symbol: str, timeframe: str
+) -> tuple[list[Candle], list[Invalid]]:
+    return parse_rows(archive_rows(data), exchange, symbol, timeframe)
 
 
 def find_gaps(open_times: Sequence[int], step_ms: int) -> list[tuple[int, int]]:
