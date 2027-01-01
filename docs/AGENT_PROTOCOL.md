@@ -29,10 +29,11 @@ Rules:
 
 ## 2. Event catalog
 
-Implemented (Phase 1): `SystemStarted`, `SystemStopped`.
+Implemented: `SystemStarted`, `SystemStopped` [1]; `MarketBarClosed`, `MarketDataStale` [2].
 
-Planned (phase in brackets): `MarketBarClosed` [2], `MarketDataGap` [2], `MarketDataStale` [2],
-`SignalGenerated` [3], `PortfolioSnapshot` [6], `OrderIntentCreated` [6], `RiskDecisionMade` [5],
+Gaps are recorded in `data_quality_issues`; no `MarketDataGap` event exists yet.
+
+Planned (phase in brackets): `SignalGenerated` [3], `PortfolioSnapshot` [6], `OrderIntentCreated` [6], `RiskDecisionMade` [5],
 `OrderFilled` [6], `BudgetThreshold` [7], `SystemModeChanged` [7], `IntelItemIngested` [8],
 `ClaimVerificationCompleted` [8], `AnalystReportCreated` [9], `ManagerDecisionMade` [10],
 `ApprovalRequested` [11], `ApprovalResolved` [11], `AgentHealth` [9].

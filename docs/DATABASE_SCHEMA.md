@@ -1,6 +1,6 @@
 # NEXUS Database Schema
 
-Status: authoritative. Last updated: 2026-12-03 (Phase 1). Migration head: `0001`.
+Status: authoritative. Last updated: 2027-01-01 (Phase 2). Migration head: `0002`.
 
 ## 1. Storage layout
 
@@ -8,7 +8,7 @@ Status: authoritative. Last updated: 2026-12-03 (Phase 1). Migration head: `0001
 |---|---|---|
 | Operational DB | `data/nexus.db` (SQLite, WAL) | System state, events, signals, decisions, ledger |
 | Research DB | `data/research.db` (Phase 13) | Experiments, trial counts, proposals; separate file so research never contends for the operational writer lock |
-| Historical candles | `data/parquet/{symbol}/{interval}/{year}.parquet` (Phase 2) | Immutable validated history from `data.binance.vision`; each backtest dataset has a manifest with a content hash |
+| Historical candles | `candles` table in the operational DB (ADR-020; Parquet was dropped) | Validated history from `data.binance.vision` plus REST and live bars, with per-row provenance. Backtest dataset manifests (Phase 4) hash a query over this table |
 | Logs | `data/logs/nexus.jsonl` | JSON lines, rotated 10 MB × 5 |
 
 ## 2. Conventions
@@ -42,8 +42,10 @@ Status: authoritative. Last updated: 2026-12-03 (Phase 1). Migration head: `0001
 | source_module | VARCHAR(64) | |
 | payload | JSON | Validated payload |
 | dispatched | BOOLEAN idx, default false | True once every handler succeeded; false rows are replayed at startup (ARCHITECTURE §6.1) |
+| dispatch_attempts | INTEGER, default 0 | Added in 0002. Failed delivery attempts |
+| dead_lettered | BOOLEAN, default false | Added in 0002. Set after `max_attempts` failures (ADR-022); excluded from replay |
 
-The only permitted update on `event_log` is setting `dispatched = true`. No deletes.
+Permitted updates on `event_log`: `dispatched`, `dispatch_attempts`, `dead_lettered`. No deletes.
 
 ### `audit_log`
 `id` PK, `recorded_at` (idx), `actor`, `action` (idx), `details` JSON, `correlation_id` null.
@@ -60,13 +62,44 @@ their own write transaction so the claim and the guarded effect commit together.
 Note: migration `0001` was amended in Phase 1.1 (added `event_log.dispatched`) before the first
 commit; no database had been deployed. From the first commit on, migrations are append-only.
 
+## 3b. Market data tables (implemented, migration 0002, Phase 2)
+
+Market timestamps are int64 epoch milliseconds (UTC). Prices and volumes are `DecimalText`.
+Historical archive rows and live rows share one format (`canonical_decimal`), compared with REST
+for every archive bar; the 38 differing bars are listed in ADR-024.
+
+### `instruments`
+`exchange`, `symbol` (unique together), `base_asset`, `quote_asset`, `status`, `tick_size`,
+`step_size`, `min_notional`, `updated_at`. Spot filters from public `exchangeInfo`.
+
+### `candles`
+| Column | Notes |
+|---|---|
+| exchange, symbol, timeframe, open_ms | Unique together (idempotent upsert key) |
+| close_ms | Must equal `open_ms + timeframe - 1` (validator) |
+| open, high, low, close, volume, quote_volume | Decimal |
+| trades, taker_buy_base, taker_buy_quote | Binance kline fields |
+| source_kind, source_ref | `archive_monthly`, `archive_daily`, `rest`, `ws`; archive URL or request range |
+| ingested_at | NEXUS time |
+
+Insert-only. A later row with the same key and identical values is counted and ignored; a row
+with different values keeps the first and logs a `conflict` issue. Invalid rows are never stored.
+
+### `data_quality_issues`
+`id`, `recorded_at`, `exchange`, `symbol`, `timeframe`, `kind` (`gap`, `invalid`, `conflict`),
+`open_ms`, `end_ms` (both nullable; null for `invalid`, whose rejected row and reasons are in `details`), `details` JSON. Gaps are recorded, never filled. Re-running gap
+detection replaces the prior gap rows for the symbol instead of duplicating them.
+
+### `dataset_revisions`
+`id`, `exchange`, `symbol`, `timeframe`, `kind`, `ref` (archive URL or request range), `sha256`
+(archives), `period_start_ms`, `period_end_ms`, `inserted`, `identical`, `conflicts`,
+`invalid`, `status` (`completed` | `failed`), `recorded_at`. Backfill skips refs that
+already have a completed revision, which is how it resumes.
+
 ## 4. Planned tables
 
 | Table | Phase | Purpose |
 |---|---|---|
-| instruments | 2 | Symbols with exchange filters (lot, tick, min notional) |
-| candles_live | 2 | Recent closed bars from the live stream |
-| data_quality_issues | 2 | Gaps, duplicates, invalid bars |
 | strategy_versions | 3 | Versioned strategy configs with hash and approval mode |
 | signals | 3 | Deterministic `signal_id`, eligibility verdict and inputs |
 | backtest_runs | 4 | Dataset manifest hash, split, parameters, metrics, trial count |

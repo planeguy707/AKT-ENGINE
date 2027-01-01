@@ -17,6 +17,21 @@ logging:
   level: INFO
   file_enabled: true
 
+market_data:
+  enabled: true            # live collector runs inside the backend
+  exchange: binance
+  symbols: [BTCUSDT, ETHUSDT, XRPUSDT, SOLUSDT, EURUSDT]
+  timeframe: 1h
+  history_start: "2020-09-01"
+  # Public, unauthenticated market-data hosts only (validated).
+  rest_base_url: https://data-api.binance.vision
+  stream_base_url: wss://data-stream.binance.vision
+  archive_base_url: https://data.binance.vision
+  max_weight_per_minute: 3000   # documented limit: 6000 REQUEST_WEIGHT/min per IP
+  stale_grace_s: 300
+  max_clock_skew_ms: 1000
+  live_catchup_max_days: 14
+
 intelligence:
   x:
     mode: disabled         # disabled | manual | api

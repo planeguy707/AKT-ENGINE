@@ -101,7 +101,29 @@ Caps are enforced by the AI Gateway budget ledger, not by convention.
 - Current pricing, API specifications and data-retention policies of all external providers
   (cloud AI, xAI, X, news) are verified during their implementation phases, never assumed.
 
-## 8. Document map
+## 8. Future expansion: equities and SEC EDGAR fundamentals (not in current scope)
+
+Status: architectural requirement recorded 2027-01-01 (ADR-023). No implementation now.
+
+NEXUS will eventually support equities research and paper trading, including fundamental analysis
+based on SEC EDGAR filings. This is a future expansion milestone (ROADMAP Phase 16). It starts only
+after the cryptocurrency system has been validated (Phase 14 results report accepted by the user).
+
+Until then:
+- Cryptocurrency research and paper trading remain the sole implementation priority.
+- No equity, SEC or other non-crypto code, dependencies, data downloads or provider accounts are
+  added. The expansion must not delay or change the scope of any current phase.
+- The hard boundaries in §2 apply unchanged to any future asset class. In particular there is no
+  live trading, and equity data licensing, provider terms and SEC fair-access rules are verified
+  in the phase that uses them, never assumed.
+
+Design rule for all current work: shared infrastructure (contracts, storage, bus, risk, execution,
+backtest, agents, API, GUI) must not hardcode cryptocurrency assumptions. Crypto-specific logic lives
+in clearly named adapters and per-asset-class configuration. The target shared model (instrument
+identifiers, asset classes, venues, quote currencies, market calendars, data providers,
+per-asset-class strategy/execution/risk profiles) is specified in `ARCHITECTURE.md` §15.
+
+## 9. Document map
 
 | Document | Content |
 |---|---|

@@ -17,6 +17,11 @@ def to_decimal(value: Decimal | int | str) -> Decimal:
     return result
 
 
+def canonical_decimal(value: Decimal | int | str) -> Decimal:
+    """Same number, one representation: '51259.24000000' and '51259.24' both become 51259.24."""
+    return Decimal(format(to_decimal(value).normalize(), "f"))
+
+
 def quantize_down(value: Decimal, step: Decimal) -> Decimal:
     """Round towards zero to a multiple of step (exchange lot/tick size semantics)."""
     if step <= 0:

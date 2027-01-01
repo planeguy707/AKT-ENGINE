@@ -12,6 +12,7 @@ from nexus.contracts.events import EventRegistry
 from nexus.contracts.system import SystemStarted, SystemStopped
 from nexus.core.clock import Clock, SystemClock
 from nexus.core.config import NexusConfig
+from nexus.market_data.service import MarketDataService
 from nexus.storage.database import Database
 from nexus.storage.repositories import EventStore, SystemState
 
@@ -29,6 +30,7 @@ class _Running:
     events: EventStore
     state: SystemState
     started_at: datetime
+    market_data: MarketDataService | None = None
     heartbeat: asyncio.Task[None] | None = None
     last_heartbeat_at: datetime | None = None
 
@@ -52,10 +54,11 @@ class Backend:
         await asyncio.to_thread(db.migrate)
         registry = default_registry()
         events = EventStore(db)
+        bus = EventBus(registry, events)
         run = _Running(
             db=db,
             registry=registry,
-            bus=EventBus(registry, events),
+            bus=bus,
             events=events,
             state=SystemState(db),
             started_at=self.clock.now(),
@@ -67,6 +70,9 @@ class Backend:
                 "re-delivered events left undispatched by the previous run",
                 extra={"fields": {"count": len(replayed)}},
             )
+        md = MarketDataService(self.config.market_data, db, bus, self.clock)
+        await md.start()
+        run.market_data = md
         started = SystemStarted(
             version=__version__,
             config_fingerprint=self.config.fingerprint(),
@@ -85,6 +91,8 @@ class Backend:
             run.heartbeat.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await run.heartbeat
+        if run.market_data is not None:
+            await run.market_data.stop()
         uptime = (self.clock.now() - run.started_at).total_seconds()
         stopped = SystemStopped(reason=reason, uptime_s=max(uptime, 0.0))
         try:
@@ -116,12 +124,19 @@ class Backend:
         db_ok = await run.db.ping()
         max_age = timedelta(seconds=3 * self.config.backend.heartbeat_interval_s)
         fresh = run.last_heartbeat_at is not None and now - run.last_heartbeat_at <= max_age
+        md_health = run.market_data.health_snapshot() if run.market_data else None
+        md_ok = md_health is None or (
+            md_health.skew_ok
+            and not md_health.stale_symbols
+            and (not md_health.enabled or md_health.stream_connected)
+        )
         return HealthReport(
-            status="ok" if db_ok and fresh else "degraded",
+            status="ok" if db_ok and fresh and md_ok else "degraded",
             version=__version__,
             execution_mode=self.config.execution_mode,
             started_at=run.started_at,
             uptime_s=max((now - run.started_at).total_seconds(), 0.0),
             database="ok" if db_ok else "error",
             last_heartbeat_at=run.last_heartbeat_at,
+            market_data=md_health,
         )

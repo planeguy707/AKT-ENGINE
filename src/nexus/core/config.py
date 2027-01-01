@@ -10,9 +10,11 @@ import json
 import os
 import re
 from collections.abc import Mapping
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -70,6 +72,50 @@ class IntelligenceConfig(StrictModel):
     x: XConfig = XConfig()
 
 
+# Public, unauthenticated Binance market-data hosts. Nothing else may be configured.
+MARKET_DATA_HOSTS = {
+    "data-api.binance.vision",
+    "data-stream.binance.vision",
+    "data.binance.vision",
+}
+
+
+class MarketDataConfig(StrictModel):
+    enabled: bool = True
+    exchange: Literal["binance"] = "binance"
+    symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT", "XRPUSDT", "SOLUSDT", "EURUSDT")
+    timeframe: Literal["1h"] = "1h"
+    history_start: date = date(2020, 9, 1)
+    rest_base_url: str = "https://data-api.binance.vision"
+    stream_base_url: str = "wss://data-stream.binance.vision"
+    archive_base_url: str = "https://data.binance.vision"
+    # Documented limit is 6000 REQUEST_WEIGHT/min per IP; stay well below it.
+    max_weight_per_minute: int = Field(default=3000, ge=10, le=6000)
+    stale_grace_s: int = Field(default=300, ge=30)
+    max_clock_skew_ms: int = Field(default=1000, ge=50)
+    live_catchup_max_days: int = Field(default=14, ge=1, le=60)
+
+    @field_validator("symbols")
+    @classmethod
+    def _symbols(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or len(set(value)) != len(value):
+            raise ValueError("symbols must be non-empty and unique")
+        for symbol in value:
+            if not re.fullmatch(r"[A-Z0-9]{2,30}", symbol):
+                raise ValueError(f"invalid symbol: {symbol!r}")
+        return value
+
+    @field_validator("rest_base_url", "stream_base_url", "archive_base_url")
+    @classmethod
+    def _public_hosts_only(cls, value: str) -> str:
+        parsed = urlparse(value)
+        if parsed.scheme not in ("https", "wss") or parsed.hostname not in MARKET_DATA_HOSTS:
+            raise ValueError(f"not an allowed public market-data endpoint: {value!r}")
+        if parsed.path not in ("", "/") or parsed.query or parsed.username:
+            raise ValueError(f"base URL must be scheme://host only: {value!r}")
+        return value.rstrip("/")
+
+
 class NexusConfig(StrictModel):
     environment: Literal["development", "server"] = "development"
     # Only "paper" exists. There is deliberately no live mode to switch to.
@@ -79,6 +125,7 @@ class NexusConfig(StrictModel):
     backend: BackendConfig = BackendConfig()
     logging: LoggingConfig = LoggingConfig()
     intelligence: IntelligenceConfig = IntelligenceConfig()
+    market_data: MarketDataConfig = MarketDataConfig()
 
     @property
     def db_path(self) -> Path:

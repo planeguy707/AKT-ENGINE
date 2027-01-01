@@ -18,8 +18,13 @@ def clock() -> SimulatedClock:
 @pytest.fixture
 def config(tmp_path: Path) -> NexusConfig:
     cfg = load_config(ROOT / "config", environ={"NEXUS_DATA_DIR": str(tmp_path / "data")})
+    # Default gate tests never open live market-data sockets.
+    md = cfg.market_data.model_copy(update={"enabled": False})
     return cfg.model_copy(
-        update={"logging": cfg.logging.model_copy(update={"file_enabled": False})}
+        update={
+            "logging": cfg.logging.model_copy(update={"file_enabled": False}),
+            "market_data": md,
+        }
     )
 
 

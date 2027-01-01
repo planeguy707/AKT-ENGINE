@@ -1,6 +1,6 @@
 # NEXUS Progress
 
-Last updated: 2026-12-04.
+Last updated: 2027-01-01.
 
 ## Current status
 
@@ -8,8 +8,82 @@ Last updated: 2026-12-04.
 |---|---|
 | 1 Foundation and architecture | Complete (provisionally approved 2026-12-04) |
 | 1.1 Verification and hardening | **Complete, awaiting user review**; baseline tag `v0.1.0-foundation` |
-| 2 Market Data Bot | Not started (plan proposed, awaiting approval) |
+| 2 Market Data Bot | **Complete, awaiting user review**; tag `v0.2.0-market-data` |
 | 3-15 | Not started |
+
+## Phase 2: Market Data Bot (2027-01-01)
+
+### Delivered
+- Public, unauthenticated Binance Spot data only: REST, WebSocket, `data.binance.vision` archives.
+  Verified limits and formats recorded in ADR-021; SQLite-only candle store in ADR-020; event
+  dead-letter in ADR-022. Module overview: ARCHITECTURE §16. Schema: DATABASE_SCHEMA §3b
+  (migration `0002`).
+- `nexus data backfill | status | verify` CLI. Backend starts the live collector and reports
+  `/health` as `degraded` on clock skew, stale symbols or a disconnected stream.
+- Version 0.2.0. New runtime dependency: `websockets`; `httpx` moved from dev to runtime.
+
+### Historical data (2020-09-01 00:00 to 2027-01-01 00:00 UTC, 1h bars)
+| Symbol | Bars | Gap ranges | Archive bars equal to REST |
+|---|---|---|---|
+| BTCUSDT | 55,488 | 11 | 54,808 of 54,815 |
+| ETHUSDT | 55,488 | 11 | 54,808 of 54,815 |
+| XRPUSDT | 55,489 | 10 | 54,809 of 54,816 |
+| SOLUSDT | 55,488 | 11 | 54,808 of 54,815 |
+| EURUSDT | 55,488 | 11 | 54,733 of 54,743 |
+
+- 277,441 candle rows: 273,716 from monthly archives, 288 from daily archives, 3,432 from REST and
+  5 from the live stream. Every archive was checked against its published SHA-256 checksum.
+- Full REST comparison of all 274,004 archive bars: 38 differ. Binance's monthly files are missing
+  trades in those hours (ADR-024, finding 1). Earlier 50-bar samples had missed this.
+- 29 source rows were rejected, all for a close time that does not match the interval. 15 have no
+  volume, 5 hold about one minute of trading, and **9 are real trading hours** (2021-08-13 01:00 for
+  all symbols, 2021-12-24 04:00 for all but XRP). Full list in ADR-024, finding 2.
+- Gaps are recorded, never filled. Exchange downtime is supported by Binance notices for most of
+  them and by third-party copies for 2021-09-29. It does not explain the 9 real hours above, which
+  are missing because of our validator (ADR-024, finding 3). An earlier version of this file
+  attributed all gaps to downtime; that was wrong.
+- `nexus data verify` exits 1 while gaps exist, by design.
+- SQLite `integrity_check`: ok. DB file 93.3 MB. Query timings (local, warm): last 500 bars 2.2 ms;
+  one year of bars 23.8 ms; full symbol scan 177 ms.
+
+### Verification results
+- Windows gate (`scripts/check.ps1`): lock check, Ruff, Ruff format, mypy strict, pytest
+  **128 passed, 2 skipped** (opt-in keyring and network tests). Linux gate, Docker
+  `python:3.12-slim`, clean copy: **128 passed, 2 skipped**.
+- Opt-in network test against real Binance: passed.
+- **Live closed bars, real stream:** the 2027-01-01 00:00 UTC bar closed at 01:00 and arrived over the
+  WebSocket for all five symbols within 0.3 s. Each was stored once with source `ws`, passed the
+  validator, equalled REST in every field, and produced one dispatched `MarketBarClosed` event.
+  Re-submitting the same bars from REST (on a database copy) gave 5 identical, 0 inserted, 0
+  conflicts. This is one hour boundary, not a long soak test.
+- **Planned reconnect:** the 23 h trigger was tested with a simulated clock only. Separately, the real
+  Binance stream was reconnected once with the interval shortened to 8 s. No real 23-hour
+  connection has been run.
+- Resume and recovery: an interrupted backfill continues without repeat downloads or duplicates;
+  after a connection drop the collector backs off, reconnects and catches up (fake network edges).
+
+### Defects found and fixed during final verification
+- Staleness check flagged every symbol from 5 minutes after each hourly close until the next one,
+  and repeated the event every minute. It now waits until a bar is due and alerts once per outage.
+  The 105 false `MarketDataStale` events already in the local development log were left in place,
+  because the log is append-only.
+- Live bars were stored without running the validator. They are now validated like all other bars.
+- REST catch-up ran before the stream connected, so a bar closing in between would have been lost.
+  It now runs after connecting. It also waits out the tolerated clock skew just after an hour
+  boundary, so a bar that is still forming is not read as closed.
+
+### Not verified
+- A real 23-hour connection, a multi-hour network outage and multi-day operation.
+- GitHub Actions: workflow exists, not executed (no remote).
+
+### Known limitations
+- 1h timeframe and five symbols only (configurable, but untested beyond that).
+- 38 stored bars are incomplete and 9 real hours are missing (ADR-024). Repair needs a user decision
+  before strategy work relies on this history.
+- A bar that is missed live and followed by a stored bar is not refetched by catch-up; the next
+  `nexus data backfill` recovers it from the daily archive.
+- No derived timeframes, order book, trades or futures data.
+- Equities and SEC support is a recorded future requirement only (ADR-023).
 
 ## Phase 1.1: Verification and hardening (complete 2026-12-04)
 
@@ -37,7 +111,7 @@ Last updated: 2026-12-04.
   read, deleted; 0 NEXUS credentials before and after; existing `api_token` lookup unchanged.
 
 ### Known limitations
-- No attempt counter / dead-letter for permanently failing handlers (shortcut until Phase 2).
+- (Resolved in Phase 2: attempt counter and dead-letter, ADR-022.)
 - Opt-in keyring test is not part of CI (GitHub runners' credential stores are not a target).
 - `allow_remote` serves plain HTTP; only safe behind WireGuard/Tailscale.
 

@@ -20,8 +20,9 @@ src/nexus/
   core/                 clock, ids, Decimal money, errors, config, secrets, logging
   contracts/            Pydantic message contracts shared across modules
   bus/                  in-process async event bus
-  storage/              SQLAlchemy models, repositories, Alembic migrations, (Parquet store)
-  market_data/          Phase 2: Binance public REST/WS, normaliser, validator, backfill
+  storage/              SQLAlchemy models, repositories, Alembic migrations
+  market_data/          Phase 2: Binance public REST/WS, normaliser, validator, store, backfill,
+                        live collector, service (ARCHITECTURE §16)
   intelligence/         Phase 8: source adapters, dedup, credibility, claim verification
   math_engine/          Phase 3: indicators, strategies, regimes, cost model, eligibility
   backtest/             Phase 4: bar loop, splits, walk-forward, metrics, benchmarks
@@ -37,7 +38,7 @@ src/nexus/
   app/                  composition root, backend entry point, CLI
 src/nexus_gui/          Phase 12: PySide6/QML desktop client
 tests/                  unit/, integration/, test_architecture.py
-data/                   gitignored runtime data: nexus.db, research.db, parquet/, logs/
+data/                   gitignored runtime data: nexus.db, research.db, logs/
 ```
 
 ## 3. Dependency rules
@@ -66,7 +67,7 @@ implemented by `storage.repositories.EventStore`) and objects injected by `app`.
 | Orchestrator | all repositories | opportunity state | bypass risk |
 | Risk Guardian | snapshots + policy | risk decisions | be configured at runtime |
 | Paper Execution Engine | risk-approved intents | orders, fills, ledger | accept unchecked intents |
-| Research Lab | Parquet, research.db | research.db, proposals | touch nexus.db or active config |
+| Research Lab | candles (read-only copy), research.db | research.db, proposals | touch nexus.db or active config |
 
 Agents receive an `AIClient` and a read-only evidence bundle; the orchestrator persists their
 outputs. Least privilege is structural, not a convention.
@@ -195,7 +196,7 @@ truth for business state; replay only re-triggers handlers.
 | Log redaction | Registered secrets are redacted in raw and JSON-escaped form; access logs disabled. Secrets shorter than 6 characters are not redacted (would mask ordinary words). |
 | Secrets | Keyring (verified against Windows Credential Manager) or env/systemd credentials; never in YAML; repository secret scan test. |
 | Module boundaries | AST test enforces package rules and forbids vendor AI SDKs and exchange trading libraries. |
-| Real-money execution | None. No network client exists in `src`; no authenticated Binance endpoint strings (test enforced); no API-key setting; `execution_mode` cannot be anything but `paper`. |
+| Real-money execution | None. Since Phase 2 the only network clients talk to three public, unauthenticated Binance hosts (config validator and source-literal test enforce the allowlist); no authenticated or trading endpoint strings (test enforced); no API-key setting; `execution_mode` cannot be anything but `paper`. |
 | Dependencies | 7 direct runtime packages. FastAPI 0.165 pulls `opentelemetry-api` (no-op API without exporter; no telemetry is sent). `httpx` is dev-only until Phase 2. |
 
 ## 14. Technology stack
@@ -204,13 +205,128 @@ truth for business state; replay only re-triggers handlers.
 |---|---|
 | Python 3.12, uv | In use |
 | Pydantic v2, FastAPI, uvicorn | In use |
-| HTTPX | Tests only; runtime dependency from Phase 2 |
+| HTTPX | Runtime since Phase 2 (public market data only) |
+| websockets | Runtime since Phase 2 (Binance public stream) |
 | SQLAlchemy 2.0, Alembic, SQLite WAL | In use; schema PostgreSQL-compatible |
 | keyring, PyYAML | In use |
 | pytest, pytest-asyncio, Hypothesis, Ruff, mypy (strict) | In use |
-| NumPy, Pandas, SciPy, pyarrow (Parquet) | Added in Phases 2-4 |
+| NumPy, Pandas, SciPy | Added in Phases 3-4 when first needed |
+| pyarrow (Parquet) | Rejected for candles (ADR-020) |
 | APScheduler 3.x | Added when first scheduled job is needed |
 | PySide6 / QML | Phase 12 |
 | PyQtGraph | Rejected (see DECISIONS ADR-004) |
 | Vendor AI SDKs | Rejected; adapters use HTTPX (ADR-005) |
 | Telegram | Raw HTTPX long polling (Phase 11) |
+
+## 15. Multi-asset design target (future: equities and SEC EDGAR; ADR-023)
+
+Nothing in this section is implemented or scheduled before Phase 16. It fixes the shape that
+current shared code must not contradict. Cryptocurrency stays the only implemented asset class.
+
+### 15.1 Principles
+- Shared infrastructure knows about instruments, venues, currencies, calendars and providers, not
+  about Binance or crypto. Crypto specifics live in adapters (`market_data/binance*`) and in the
+  `crypto_spot` configuration profile.
+- Strategy rules, execution simulation and risk policy are configured per asset class. Nothing is
+  inherited silently: a strategy validated on crypto is not applied to equities until it has its own
+  configuration and its own validation run.
+- Global invariants apply to every asset class: paper execution only, Risk Guardian last, no leverage
+  or derivatives, untrusted external content, no look-ahead, no fabricated data.
+
+### 15.2 Identifiers
+- `asset_class`: closed enum. Implemented: `crypto_spot`. Future: `equity`. New classes need an ADR.
+- `venue`: a market or data venue with its own id (`binance` today; ISO 10383 MIC codes such as
+  `xnas`, `xnys` for equity venues), timezone, calendar and supported asset classes. Replaces the
+  word "exchange" in new contracts; for `crypto_spot` the venue value equals today's exchange value.
+- `instrument_id`: deterministic UUID over canonical JSON of (venue, asset_class, venue_symbol),
+  built with `nexus.core.ids.deterministic_id`. Venue symbols are validated by the venue adapter,
+  not by a global regex (equity symbols such as `BRK.B` exist).
+- External identifiers (ticker, FIGI, ISIN, CUSIP, SEC CIK) live in an alias table keyed by
+  scheme, with validity dates, because tickers change and are reused. Issuer (for example a CIK) and
+  instrument (one share class on one venue) are separate concepts: one issuer has many instruments.
+  Licensing of each identifier scheme is verified before it is stored.
+- Signal identity compatibility (refines ADR-017): `signal_id` gains an `asset_class` field only for
+  non-default classes. For `crypto_spot` the canonical JSON is unchanged, so every existing
+  signal ID stays byte-identical. A regression test with pinned values must prove this before the
+  change ships.
+
+### 15.3 Currencies
+- Instruments carry `quote_currency` (ISO 4217 code or crypto asset code). Portfolios carry a
+  `base_currency` (EUR today). Valuation uses an `FxRateProvider` that returns a rate plus provenance;
+  USDT→EUR via `EURUSDT` today and USD→EUR for equities later use the same mechanism. Ledger entries
+  record currency and rate (already required by Phase 5).
+
+### 15.4 Market calendars
+- `MarketCalendar` protocol: `is_open(t)`, `sessions(start, end)`, `expected_bars(start, end,
+  timeframe)`, `next_bar_open(t)`. Implementations: `Always24x7` (crypto) and, later, exchange session
+  calendars with holidays, early closes and time zones (DST). Stored times remain UTC.
+- Gap detection, staleness checks, backtest bar loops and bar-alignment validation must derive
+  expected bars from the calendar. Equity bars do not align to UTC multiples of the timeframe, and a
+  missing overnight bar is normal, not a gap.
+
+### 15.5 Data providers
+- `MarketDataProvider` protocol: instrument metadata, historical bars, live bars. Each provider
+  declares capabilities: asset classes, timeframes, adjusted or raw prices, live support, rate limits,
+  retention and licence terms (verified at implementation time, recorded in `DECISIONS.md`).
+- Provenance is recorded per ingested batch, as `dataset_revisions` does today.
+- Bars are stored raw. Corporate actions (splits, dividends, symbol changes) are stored as separate
+  versioned records, and adjusted series are computed on read from a named action version so backtests
+  stay reproducible.
+- `FundamentalsProvider` protocol (SEC EDGAR is the planned implementation): returns point-in-time
+  facts: issuer, concept, value, unit, period end, filing acceptance time, form type, accession number
+  and amendment link. A fact is usable only from its acceptance time, never from its period end.
+  Restatements are new revisions, never overwrites. Filing text is untrusted content and goes through
+  claim verification (`AGENT_PROTOCOL.md` §6); numbers come from structured data, not from AI text.
+- SEC access uses official endpoints only, with the identification and fair-access rules published by
+  the SEC, verified when Phase 16 starts. No scraping beyond them.
+
+### 15.6 Per-asset-class profiles
+- Config shape (illustrative): `asset_classes.<class>.{strategies, execution, risk}`.
+- Strategies declare `supported_asset_classes` and take a bar series, an instrument spec and a
+  calendar as input. They contain no venue or currency constants.
+- Execution simulation: a `FillModel` per class covering fees, slippage, lot or step rules,
+  fractional quantities, settlement delay, trading halts and order-type availability.
+- Risk: `risk_policy.yaml` gets one section per asset class. The Guardian stays a single pure function
+  that receives the matching profile. Global invariants from §15.1 are not configurable per class.
+
+### 15.7 Known crypto-specific assumptions in current code (audit 2027-01-01)
+
+| Location | Assumption | Disposition |
+|---|---|---|
+| `core/ids.py` `signal_id`, `timeframe_ms` | Uppercase alphanumeric symbols; Binance-style intervals; bar open aligned to epoch multiples | Phase 16 step 1 (calendar-aware alignment, venue-validated symbols). Compatible by §15.2 |
+| `contracts/market.py` `Candle`, `Instrument` | `exchange` + `symbol` strings; `taker_buy_*` and base/quote asset are Binance kline and pair fields; spot filters only | Keep for crypto. New shared contracts from Phase 3 use venue, instrument and `asset_class` (default `crypto_spot`); Phase 16 adds a generic bar contract |
+| `core/config.py` `MarketDataConfig` | Binance only, host allowlist, timeframe `1h` only | Correct for now; becomes one provider section under the profile model |
+| `market_data/normalize.py` `find_gaps`, staleness in `market_data/service.py` | Continuous 24/7 bars | Replace with `MarketCalendar.expected_bars` in Phase 16 |
+| `storage/models.py` `candles` | Keyed by exchange, symbol, timeframe, open time | Adequate; gains `instrument_id` later by migration |
+| `core/money.py`, Phase 5 ledger plan | EUR rounding, EUR base currency | Base currency is per portfolio configuration (§15.3) |
+| Phase 5 risk plan | Spot only, long only | Remains a global invariant; per-class limits added by profile |
+
+The audit found no reason to change code during Phase 2: the crypto-specific parts are already
+isolated in `market_data`, and generalising now would delay validation of the crypto system.
+
+### 15.8 Rules for current phases
+1. New shared code takes calendars, currencies, fees, lot rules and venues from configuration or a
+   Protocol, never from literals such as 24/7, `USDT`, `EUR` or Binance field names.
+2. Crypto-only logic goes in venue adapters or crypto-named modules and config sections.
+3. New contracts from Phase 3 on identify markets by venue, symbol and `asset_class` (default
+   `crypto_spot`). Adding the field costs nothing and avoids a later breaking change.
+4. No equity, SEC or other non-crypto code, dependency, download or provider account before Phase 16.
+
+## 16. Market data module (Phase 2)
+
+Public, unauthenticated Binance Spot data only (hosts `data-api.binance.vision`,
+`data-stream.binance.vision`, `data.binance.vision`). Limits and formats were verified against the
+official documentation on 2026-12-04 (ADR-021).
+
+| Component | Role |
+|---|---|
+| `http.RateLimitedClient` | Weight budget per UTC minute (3000 of Binance's 6000), trusts `X-MBX-USED-WEIGHT-1M`, waits `Retry-After` on 429, stops on 418 and 403, exponential backoff with jitter on 5xx and transport errors |
+| `binance.BinancePublic` | Server time, `exchangeInfo`, klines paging, archive URLs, archive download with SHA-256 check against the published `.CHECKSUM` |
+| `normalize` | Parses archive, REST and WebSocket rows into one `Candle` format; millisecond or microsecond timestamps (by magnitude); validator; gap finder |
+| `store.MarketStore` | Idempotent insert, conflict and invalid logging, gap recording (never fills), dataset revisions |
+| `backfill.Backfiller` | Monthly archives, daily archives for the current month, REST for the remainder; resumes by skipping completed revisions |
+| `stream.LiveCollector` | Combined kline stream; stores and publishes only closed bars; validates each live bar; REST catch-up right after every connect, so a bar closing meanwhile is buffered, not lost; backoff reconnect; planned reconnect at 23 h |
+| `service.MarketDataService` | Starts the collector inside the backend, measures clock skew, detects stale symbols (a closed bar missing after `stale_grace_s`; one event per outage), feeds `/health` (`degraded` on skew, staleness or a disconnected stream) |
+
+Closed bars are published as `MarketBarClosed` events through the persisted bus. Gaps are data,
+not errors to hide: `nexus data verify` exits 1 while any gap exists.

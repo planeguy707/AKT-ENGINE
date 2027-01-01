@@ -1,6 +1,6 @@
 # NEXUS Roadmap
 
-Status: authoritative. Last updated: 2026-12-03.
+Status: authoritative. Last updated: 2027-01-01.
 
 Every phase additionally requires: quality gate green (`scripts/check.ps1`), `PROGRESS.md` and
 `DECISIONS.md` updated, no secrets in git, and user review before the next phase starts.
@@ -9,7 +9,7 @@ Every phase additionally requires: quality gate green (`scripts/check.ps1`), `PR
 |---|---|---|---|
 | 1 | Foundation and architecture | — | See §1 below. **Complete.** |
 | 1.1 | Verification and hardening | 1 | Windows + Ubuntu CI workflow; Credential Manager round-trip; event replay and idempotency semantics; signal identity review; security review; git baseline `v0.1.0-foundation`. **Complete.** |
-| 2 | Market Data Bot | 1 | Backfill BTC/ETH/XRP/SOL USDT 1h for 5 years and EURUSDT from `data.binance.vision` into Parquet with checksums and manifest; live WebSocket writes only closed bars; gap and duplicate detection with REST backfill; survives forced disconnect; clock-skew check vs Binance server time; validator property tests. Optional: deploy collector to VPS for 24/7 data. |
+| 2 | Market Data Bot | 1.1 | Backfill BTC/ETH/XRP/SOL/EUR USDT 1h from 2020-09-01 into SQLite with archive checksums and dataset revisions; live WebSocket writes only closed bars; gap detection (never fill); REST catch-up after reconnect; clock-skew and staleness in `/health`; dead-letter bus; validator property tests. VPS deploy deferred. **Complete** (known data defects: ADR-024). |
 | 3 | Mathematical Engine | 2 | 3-5 simple strategies (MA crossover, Donchian breakout, RSI mean reversion, time-series momentum); deterministic regimes (trend/range, volatility); cost model; eligibility rules; deterministic `signal_id`; no-look-ahead property test. |
 | 4 | Historical backtesting laboratory | 3 | Locked chronological splits with access log; walk-forward; fees, slippage, next-bar-open fills; metrics and benchmarks; trial counts; deflated Sharpe; results reproducible from manifest hash; honest results report including failures. |
 | 5 | Risk Guardian and portfolio accounting | 1 | All rules in `RISK_POLICY.md` with boundary tests; Hypothesis "never approves a breach"; double-entry EUR ledger with FX rate per entry; reconciliation. |
@@ -23,6 +23,25 @@ Every phase additionally requires: quality gate green (`scripts/check.ps1`), `PR
 | 13 | Automated research laboratory | 4 | Separate process and DB; AI proposes parameters within declared spaces only; versioned proposals; human approval, deployment pointer and rollback; failed experiments retained; test split protected. |
 | 14 | Integrated validation and extended paper trading | all | 4-8 weeks continuous paper trading on the server; AI vs math-only comparison; failure drills (provider outage, PC offline, restart, data gap); honest results report. |
 | 15 | Windows packaging and server deployment | 14 | PyInstaller or Nuitka build of the GUI; systemd service and hardening for the backend; backups; PostgreSQL migration test. |
+| 16 | Future expansion: equities and SEC EDGAR analytics (**not scheduled**) | 14, user go-ahead | See "Phase 16 outline" below. Starts only after the crypto system is validated and the user approves. No work, dependencies or data before then. |
+
+## Phase 16 outline (future; details decided at kickoff)
+
+Entry gate: Phase 14 honest results report accepted; user explicitly approves Phase 16. Design
+reference: `ARCHITECTURE.md` §15, ADR-023.
+
+Candidate scope, to be re-planned then:
+1. Multi-asset core: `Instrument` / venue / calendar / data-provider generalisation behind the
+   existing crypto behaviour, with crypto regression tests proving identical results and IDs.
+2. Equities market data through a verified provider (licensing, cost, retention checked first);
+   corporate-action-adjusted prices; exchange calendars and sessions.
+3. SEC EDGAR ingestion (filings index, XBRL company facts) with point-in-time fundamentals,
+   fair-access compliance and filing-time (not period-end) availability to avoid look-ahead.
+4. Equity strategy candidates, execution simulation (fees, lots, settlement, shorting rules) and risk
+   profile per asset class, each validated with the same split and overfitting controls as crypto.
+5. Budget, threat model and acceptance criteria reviewed before any code.
+
+Not in scope even then: live trading, margin or derivatives.
 
 ## 1. Phase 1 acceptance criteria
 

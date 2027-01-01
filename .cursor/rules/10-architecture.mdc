@@ -20,4 +20,9 @@ alwaysApply: false
   `nexus.contracts.catalog`; schema changes add a new `SCHEMA_VERSION`.
 - Persistence: through repositories and `Database.write` (single writer). Every schema change
   needs an Alembic migration that matches the models.
+- Multi-asset readiness (ADR-023, `docs/ARCHITECTURE.md` §15): shared code must not hardcode
+  24/7 markets, USDT/EUR, spot-only or Binance field names; take calendars, currencies, fees and
+  lot rules from config or Protocols. Crypto-specific code stays in venue adapters. New contracts
+  identify markets by venue, symbol and `asset_class` (default `crypto_spot`). Do not add equity,
+  SEC or other non-crypto code or dependencies before Phase 16.
 - Keep it simple: no abstractions, options or config nobody asked for.

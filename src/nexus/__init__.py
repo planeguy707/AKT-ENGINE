@@ -3,4 +3,4 @@
 All financial execution is simulated. This version contains no authenticated exchange access.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

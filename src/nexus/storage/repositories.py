@@ -25,8 +25,7 @@ def _to_envelope(row: EventLogRow) -> EventEnvelope:
 
 
 class EventStore:
-    """Implements nexus.bus.EventSink. Append-only: no delete, and the only update is the
-    dispatched flag."""
+    """Implements nexus.bus.EventSink. Append-only: no delete. Updates are dispatch flags only."""
 
     def __init__(self, db: Database) -> None:
         self._db = db
@@ -52,9 +51,27 @@ class EventStore:
             )
         )
 
+    async def record_attempt(self, event_id: UUID, *, max_attempts: int) -> tuple[int, bool]:
+        """Increment dispatch_attempts. Returns (attempts, dead_lettered). Parks the event when
+        attempts reach max_attempts so an always-failing handler stops being retried forever."""
+
+        def write(s: Session) -> tuple[int, bool]:
+            row = s.execute(
+                select(EventLogRow).where(EventLogRow.event_id == event_id)
+            ).scalar_one()
+            row.dispatch_attempts += 1
+            if row.dispatch_attempts >= max_attempts:
+                row.dead_lettered = True
+                row.dispatched = True
+            return row.dispatch_attempts, row.dead_lettered
+
+        return await self._db.write(write)
+
     async def pending(self) -> list[EventEnvelope]:
         def query(s: Session) -> list[EventEnvelope]:
-            stmt = select(EventLogRow).where(EventLogRow.dispatched.is_(False))
+            stmt = select(EventLogRow).where(
+                EventLogRow.dispatched.is_(False), EventLogRow.dead_lettered.is_(False)
+            )
             return [_to_envelope(row) for row in s.scalars(stmt.order_by(EventLogRow.seq))]
 
         return await self._db.read(query)

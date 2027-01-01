@@ -14,6 +14,8 @@ SRC = ROOT / "src" / "nexus"
 ALLOWED: dict[str, set[str] | None] = {
     "core": set(),
     "contracts": {"core"},
+    # Market data owns candle persistence and publishes closed-bar events.
+    "market_data": {"core", "contracts", "storage", "bus"},
     "app": None,
 }
 DEFAULT_ALLOWED = {"core", "contracts"}
@@ -39,6 +41,12 @@ FORBIDDEN_SOURCE_PATTERNS = [
     r"/sapi/",
     r"signature=",
 ]
+
+ALLOWED_MARKET_HOSTS = {
+    "data-api.binance.vision",
+    "data-stream.binance.vision",
+    "data.binance.vision",
+}
 
 
 def _python_files() -> list[Path]:
@@ -97,6 +105,18 @@ def test_no_authenticated_exchange_endpoints() -> None:
         for pattern in FORBIDDEN_SOURCE_PATTERNS
         if re.search(pattern, path.read_text(encoding="utf-8"))
     ]
+    assert violations == []
+
+
+def test_market_data_hosts_are_allowlisted() -> None:
+    """Any https/wss URL literal under market_data must use an allowlisted public host."""
+    host_re = re.compile(r"""https?://([A-Za-z0-9.-]+)|wss://([A-Za-z0-9.-]+)""")
+    violations: list[str] = []
+    for path in (SRC / "market_data").rglob("*.py"):
+        for match in host_re.finditer(path.read_text(encoding="utf-8")):
+            host = match.group(1) or match.group(2)
+            if host not in ALLOWED_MARKET_HOSTS:
+                violations.append(f"{path.relative_to(SRC)}: {host}")
     assert violations == []
 
 

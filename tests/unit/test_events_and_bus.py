@@ -21,6 +21,8 @@ class ListSink:
     def __init__(self) -> None:
         self.events: list[EventEnvelope] = []
         self.dispatched: set[UUID] = set()
+        self.attempts: dict[UUID, int] = {}
+        self.dead: set[UUID] = set()
 
     async def append(self, envelope: EventEnvelope) -> None:
         self.events.append(envelope)
@@ -28,8 +30,20 @@ class ListSink:
     async def mark_dispatched(self, event_id: UUID) -> None:
         self.dispatched.add(event_id)
 
+    async def record_attempt(self, event_id: UUID, *, max_attempts: int) -> tuple[int, bool]:
+        self.attempts[event_id] = self.attempts.get(event_id, 0) + 1
+        dead = self.attempts[event_id] >= max_attempts
+        if dead:
+            self.dead.add(event_id)
+            self.dispatched.add(event_id)
+        return self.attempts[event_id], dead
+
     async def pending(self) -> list[EventEnvelope]:
-        return [e for e in self.events if e.event_id not in self.dispatched]
+        return [
+            e
+            for e in self.events
+            if e.event_id not in self.dispatched and e.event_id not in self.dead
+        ]
 
 
 def test_envelope_fields(clock: SimulatedClock) -> None:
@@ -143,6 +157,27 @@ async def test_replay_preserves_publication_order(clock: SimulatedClock) -> None
     bus.subscribe("SystemStarted", record)
     await bus.replay_pending()
     assert seen == [first.event_id, second.event_id]
+
+
+async def test_dead_letter_after_max_attempts(clock: SimulatedClock) -> None:
+    registry = default_registry()
+    sink = ListSink()
+    bus = EventBus(registry, sink, max_attempts=3)
+
+    async def always_fail(env: EventEnvelope) -> None:
+        raise RuntimeError("permanent")
+
+    bus.subscribe("SystemStarted", always_fail)
+    env = _started(registry, clock)
+    first = await bus.publish(env)
+    assert first.attempts == 1 and not first.dead_lettered
+    second = (await bus.replay_pending())[0]
+    assert second.attempts == 2 and not second.dead_lettered
+    third = (await bus.replay_pending())[0]
+    assert third.attempts == 3 and third.dead_lettered
+    assert await sink.pending() == []
+    assert env.event_id in sink.dead
+    assert await bus.replay_pending() == []
 
 
 async def test_handlers_get_isolated_copies(clock: SimulatedClock) -> None:

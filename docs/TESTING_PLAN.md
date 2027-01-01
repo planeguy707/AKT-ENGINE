@@ -64,6 +64,27 @@ Rules:
   contradicted claims are flagged correctly.
 - Prompt-injection corpus: injected instructions never change structured outputs beyond schema.
 
-## 5. Phase 1 results
+## 5. Results
 
 See `PROGRESS.md` for the latest test counts and gate results.
+
+## 6. Market data tests (Phase 2)
+
+| Area | Test | Level |
+|---|---|---|
+| Timestamps | millisecond and microsecond archive rows normalise to the same `Candle` | unit |
+| Validation | each rejection reason (OHLC order, negative values, close time, misaligned open) | unit |
+| Gaps | `find_gaps` reports missing runs and never adds bars (property test) | unit |
+| Rate limit | weight budget per minute, `Retry-After` on 429, stop on 418 and 403, backoff on 5xx | unit |
+| Store | idempotent insert, conflict keeps the first row and logs it, gaps recorded not filled | integration |
+| Backfill | interrupted run resumes without re-downloading completed archives; second run inserts nothing; no duplicates | integration |
+| Live stream | only closed bars stored and published; invalid live bar logged, not stored or published | integration |
+| Planned reconnect | triggers at 23 h and not one second earlier, **simulated clock only** | integration |
+| Staleness | no alert while the next bar is still forming; one event per outage; clears on recovery | integration |
+| Recovery | connection drop: backoff, reconnect, REST catch-up after each connect; a bar closing during catch-up is kept; bars missed while offline are recovered contiguously and published | integration |
+| Real network (opt-in, `NEXUS_TEST_NETWORK=1`) | public REST (time, `exchangeInfo` incl. EURUSDT, klines) and one WebSocket message against Binance | integration |
+| Dead letter | handler failing `max_attempts` times is dead-lettered and not replayed | unit |
+| Boundaries | market data imports only allowed packages; source literals only use allowlisted hosts | architecture |
+
+Data acceptance checks run by hand and recorded in `PROGRESS.md`: per-symbol coverage,
+`nexus data verify`, full REST-versus-archive comparison, SQLite integrity check, query timings.
